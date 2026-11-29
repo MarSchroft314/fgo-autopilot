@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FGO Autopilot</string>
+    <string name="accessibility_service_label">FGO Autopilot Gesture Engine</string>
+    <string name="accessibility_service_description">Executes human-randomized skill and command card taps on Fate/Grand Order without modifying game files. Volume-Down acts as an instant emergency kill-switch.</string>
+    <string name="notification_channel_name">FGO Autopilot Engine</string>
+    <string name="cd_hud_play_pause">Toggle autonomous playback</string>
+    <string name="cd_hud_watch">Toggle Watch and Learn one-run recorder</string>
+    <string name="cd_hud_snip">Capture Attack button reference from current screen</string>
+    <string name="cd_hud_stop">Stop FGO Autopilot service and close HUD</string>
+</resources>

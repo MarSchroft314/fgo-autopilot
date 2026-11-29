@@ -1,0 +1,333 @@
+package com.chaldea.autopilot.service
+
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.IBinder
+import android.util.DisplayMetrics
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
+import com.chaldea.autopilot.R
+import com.chaldea.autopilot.ai.AutonomousBattleBrain
+import com.chaldea.autopilot.ai.WatchAndLearnEngine
+import com.chaldea.autopilot.domain.*
+import com.chaldea.autopilot.ui.FloatingHudOverlay
+import com.chaldea.autopilot.viewport.GameViewport
+import com.chaldea.autopilot.vision.BattleScreenAnalyzer
+import com.chaldea.autopilot.vision.SnipTemplateKey
+import com.chaldea.autopilot.vision.TemplateSnipper
+import kotlinx.coroutines.*
+
+/**
+ * Foreground MediaProjection service running the live Vision + Autonomous AI Brain loop.
+ */
+class ScreenCaptureService : Service() {
+
+    companion object {
+        const val ACTION_START = "com.chaldea.autopilot.ACTION_START"
+        const val ACTION_STOP = "com.chaldea.autopilot.ACTION_STOP"
+        const val EXTRA_RESULT_CODE = "extra_result_code"
+        const val EXTRA_RESULT_DATA = "extra_result_data"
+        private const val CHANNEL_ID = "fgo_autopilot_channel"
+        private const val NOTIF_ID = 1042
+
+        @Volatile
+        var currentConfig: AutopilotConfig = AutopilotConfig()
+
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+    }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var loopJob: Job? = null
+
+    private var mediaProjection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
+    private var imageReader: ImageReader? = null
+
+    private lateinit var viewport: GameViewport
+    private lateinit var snipper: TemplateSnipper
+    private lateinit var analyzer: BattleScreenAnalyzer
+    private lateinit var watchAndLearn: WatchAndLearnEngine
+    private val brain = AutonomousBattleBrain()
+    private var hudOverlay: FloatingHudOverlay? = null
+
+    @Volatile
+    private var isPaused: Boolean = true
+
+    private var completedRuns = 0
+    private var wasInBattleThisRun = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+        snipper = TemplateSnipper(this)
+        initViewport()
+        analyzer = BattleScreenAnalyzer(viewport, snipper)
+        watchAndLearn = WatchAndLearnEngine(viewport)
+
+        AutopilotAccessibilityService.onEmergencyStopRequested = {
+            isPaused = true
+            hudOverlay?.updateStatus("PAUSED (Vol-Down Kill Switch)", isMopUp = false, isPaused = true)
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START -> {
+                startForeground(NOTIF_ID, buildNotification())
+                val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
+                val resultData: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(EXTRA_RESULT_DATA)
+                }
+                if (resultCode == Activity.RESULT_OK && resultData != null) {
+                    setupProjection(resultCode, resultData)
+                    showHud()
+                    isRunning = true
+                    startAutomationLoop()
+                }
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun initViewport() {
+        val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        wm.defaultDisplay.getRealMetrics(metrics)
+        viewport = GameViewport(metrics.widthPixels, metrics.heightPixels)
+    }
+
+    private fun setupProjection(resultCode: Int, data: Intent) {
+        val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        mediaProjection = mgr.getMediaProjection(resultCode, data)
+
+        val w = maxOf(viewport.screenWidthPx, viewport.screenHeightPx)
+        val h = minOf(viewport.screenWidthPx, viewport.screenHeightPx)
+        imageReader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
+        virtualDisplay = mediaProjection?.createVirtualDisplay(
+            "FgoAutopilotDisplay",
+            w, h, resources.displayMetrics.densityDpi,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            imageReader?.surface, null, null
+        )
+    }
+
+    private fun showHud() {
+        if (hudOverlay != null) return
+        hudOverlay = FloatingHudOverlay(
+            context = this,
+            onTogglePlayPause = {
+                isPaused = !isPaused
+                val msg = if (isPaused) "Paused — Tap Play to resume" else "AI Active — Scanning screen..."
+                hudOverlay?.updateStatus(msg, isMopUp = false, isPaused = isPaused)
+            },
+            onToggleWatchLearn = {
+                if (watchAndLearn.isCurrentlyRecording()) {
+                    val profile = watchAndLearn.stopAndFinalize()
+                    hudOverlay?.updateStatus("Learned ${profile.steps.size} steps! Ready to run", isMopUp = false, isPaused = isPaused)
+                } else {
+                    isPaused = true
+                    watchAndLearn.startRecording()
+                    hudOverlay?.updateStatus("Watch & Learn ON — Play 1 run manually", isMopUp = false, isPaused = true)
+                }
+            },
+            onSnipAttackTemplate = {
+                val frame = acquireLatestBitmap()
+                if (frame != null) {
+                    val ok = snipper.saveTemplateFromScreen(frame, viewport, SnipTemplateKey.ATTACK_BUTTON, viewport.attackButton)
+                    frame.recycle()
+                    val msg = if (ok) "Snipped Attack template for your device!" else "Snip failed — retry in battle"
+                    hudOverlay?.updateStatus(msg, isMopUp = false, isPaused = isPaused)
+                }
+            },
+            onStopService = {
+                stopSelf()
+            }
+        ).also { it.show() }
+    }
+
+    private fun startAutomationLoop() {
+        loopJob?.cancel()
+        loopJob = serviceScope.launch {
+            while (isActive) {
+                if (isPaused) {
+                    delay(400L)
+                    continue
+                }
+                if (completedRuns >= currentConfig.maxAutoRuns) {
+                    isPaused = true
+                    hudOverlay?.updateStatus("Target runs ($completedRuns) complete!", isMopUp = false, isPaused = true)
+                    delay(1000L)
+                    continue
+                }
+
+                val frame = acquireLatestBitmap()
+                if (frame == null) {
+                    delay(350L)
+                    continue
+                }
+
+                val snapshot = analyzer.analyze(frame)
+                frame.recycle()
+
+                if (snapshot.phase == BattlePhase.SKILL_PHASE || snapshot.phase == BattlePhase.CARD_PHASE) {
+                    wasInBattleThisRun = true
+                }
+
+                val decision = brain.decideNextAction(
+                    snapshot = snapshot,
+                    config = currentConfig,
+                    learnedProfile = watchAndLearn.activeProfile
+                )
+                hudOverlay?.updateStatus(decision.thoughtBubble, decision.isMopUpMode, isPaused = false)
+
+                executeAction(decision.action)
+                delay(420L)
+            }
+        }
+    }
+
+    private suspend fun executeAction(action: BattleAction) {
+        val acc = AutopilotAccessibilityService.instance ?: return
+        val jitter = currentConfig.humanizerJitterRadiusRatio
+
+        when (action) {
+            is BattleAction.TapEnemyTarget -> acc.tapHumanized(viewport.enemyTarget(action.enemySlot), jitter)
+            is BattleAction.UseServantSkill -> {
+                acc.tapHumanized(viewport.skillButton(action.servantSlot, action.skillIndex), jitter)
+                if (action.targetServantSlot != null) {
+                    delay(550L)
+                    acc.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
+                }
+            }
+            is BattleAction.SelectSkillTarget -> acc.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
+            is BattleAction.UseMasterSkill -> {
+                acc.tapHumanized(viewport.masterSkillMenuButton, jitter)
+                delay(420L)
+                acc.tapHumanized(viewport.masterSkillButton(action.skillIndex), jitter)
+                if (action.targetServantSlot != null) {
+                    delay(500L)
+                    acc.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
+                }
+            }
+            is BattleAction.OrderChangeSwap -> {
+                acc.tapHumanized(viewport.orderChangeSlot(action.frontSlot), jitter)
+                delay(280L)
+                acc.tapHumanized(viewport.orderChangeSlot(action.backSlot), jitter)
+                delay(280L)
+                acc.tapHumanized(viewport.orderChangeConfirmButton, jitter)
+            }
+            is BattleAction.OpenAttackMenu -> acc.tapHumanized(viewport.attackButton, jitter)
+            is BattleAction.ExecuteCardChain -> {
+                for (cardId in action.cardIds) {
+                    val region = if (cardId >= 5) {
+                        viewport.npCardSlot(cardId - 5)
+                    } else {
+                        viewport.faceCardSlot(cardId)
+                    }
+                    acc.tapHumanized(region, jitter)
+                    delay(180L)
+                }
+            }
+            is BattleAction.TapResultNext -> {
+                acc.tapHumanized(viewport.resultNextButton, jitter)
+                if (wasInBattleThisRun) {
+                    completedRuns++
+                    wasInBattleThisRun = false
+                }
+            }
+            is BattleAction.TapRepeatQuest -> acc.tapHumanized(viewport.repeatQuestButton, jitter)
+            is BattleAction.RefillApple -> {
+                acc.tapHumanized(viewport.appleOptionButton(action.appleType), jitter)
+                if (action.appleType != AppleType.NONE) {
+                    delay(480L)
+                    acc.tapHumanized(viewport.appleConfirmButton, jitter)
+                } else {
+                    isPaused = true
+                }
+            }
+            is BattleAction.PickBestSupport -> acc.tapHumanized(viewport.firstSupportSlot, jitter)
+            is BattleAction.Wait -> delay(450L)
+        }
+    }
+
+    private fun acquireLatestBitmap(): Bitmap? {
+        val image = imageReader?.acquireLatestImage() ?: return null
+        return try {
+            val plane = image.planes[0]
+            val buffer = plane.buffer
+            val pixelStride = plane.pixelStride
+            val rowStride = plane.rowStride
+            val rowPadding = rowStride - pixelStride * image.width
+            val bitmap = Bitmap.createBitmap(
+                image.width + rowPadding / pixelStride,
+                image.height,
+                Bitmap.Config.ARGB_8888
+            )
+            bitmap.copyPixelsFromBuffer(buffer)
+            if (rowPadding > 0) {
+                val cropped = Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height)
+                bitmap.recycle()
+                cropped
+            } else {
+                bitmap
+            }
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun createNotificationChannel() {
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.notification_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        )
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(): Notification {
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText("Autonomous FGO Tactical Engine Active (Vol-Down to Stop)")
+            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setOngoing(true)
+            .build()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isRunning = false
+        loopJob?.cancel()
+        serviceScope.cancel()
+        hudOverlay?.dismiss()
+        virtualDisplay?.release()
+        imageReader?.close()
+        mediaProjection?.stop()
+    }
+}

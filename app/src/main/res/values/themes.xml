@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FgoAutopilot" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/accent_saint_cyan</item>
+        <item name="colorSecondary">@color/accent_command_gold</item>
+        <item name="android:windowBackground">@color/bg_chaldea_dark</item>
+        <item name="android:statusBarColor">@color/bg_chaldea_dark</item>
+    </style>
+</resources>

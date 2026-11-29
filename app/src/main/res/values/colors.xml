@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_chaldea_dark">#0D1117</color>
+    <color name="surface_card">#161B22</color>
+    <color name="surface_elevated">#2B313A</color>
+    <color name="accent_command_gold">#F0B90B</color>
+    <color name="accent_saint_cyan">#38BDF8</color>
+    <color name="accent_buster_red">#EF4444</color>
+    <color name="accent_quick_green">#10B981</color>
+    <color name="text_primary">#F0F6FC</color>
+    <color name="text_secondary">#9CA3AF</color>
+    <color name="hud_pill_bg">#E60B1018</color>
+    <color name="hud_mop_up_bg">#E6062C24</color>
+</resources>

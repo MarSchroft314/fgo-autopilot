@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FGO Autopilot — Autonomous Tactical Simulator</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-elevated: #21262d;
+      --border: #2b313a;
+      --text: #f0f6fc;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+      --gold: #f0b90b;
+      --green: #10b981;
+      --red: #ef4444;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5;
+      font-variant-numeric: tabular-nums;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      max-width: 65ch;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .btn {
+      min-height: 44px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text);
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+      user-select: none;
+    }
+
+    .btn:hover {
+      background-color: var(--surface-elevated);
+      border-color: var(--accent);
+    }
+
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn[aria-pressed="true"] {
+      background-color: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+
+    .hud-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .mode-badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      background-color: var(--accent);
+      color: var(--bg);
+      flex-shrink: 0;
+    }
+
+    .mode-badge.mop-up {
+      background-color: var(--green);
+      color: var(--bg);
+    }
+
+    .mode-badge.danger {
+      background-color: var(--red);
+      color: var(--text);
+    }
+
+    .thought-text {
+      margin: 0;
+      font-size: 0.925rem;
+      color: var(--text);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px;
+    }
+
+    .panel {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+    }
+
+    .row-main {
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+
+    .row-meta {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .pill {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background-color: var(--surface-elevated);
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .pill.carry { color: var(--accent); }
+    .pill.boss { color: var(--gold); }
+    .pill.danger { color: var(--red); }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+    }
+
+    .card-chip {
+      padding: 10px;
+      border-radius: 8px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      transition: transform 160ms var(--ease-out), border-color 160ms var(--ease-out);
+    }
+
+    .card-chip.selected {
+      border-color: var(--gold);
+    }
+
+    .card-color-BUSTER { color: var(--red); font-weight: 700; }
+    .card-color-ARTS { color: var(--accent); font-weight: 700; }
+    .card-color-QUICK { color: var(--green); font-weight: 700; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .btn, .card-chip {
+        transition: none;
+      }
+      .btn:active {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>FGO Autopilot Tactical Simulator</h1>
+    <p class="subtitle">
+      Interactive verification workbench for Carry vs. Support routing, Mop-Up straggler conservation,
+      Auto-Boss Target Lock, and the 336-permutation Command Card Optimizer.
+    </p>
+
+    <div class="toolbar" role="group" aria-label="Simulation scenarios">
+      <button class="btn" data-fixture="lotto" aria-pressed="true">Wave 1 Lotto Setup</button>
+      <button class="btn" data-fixture="mopup" aria-pressed="false">Wave 1 Mop-Up (12.5k HP)</button>
+      <button class="btn" data-fixture="boss" aria-pressed="false">Wave 3 Boss Lock + Oberon S3</button>
+      <button class="btn" data-fixture="stress" aria-pressed="false">Break-UI Worst-Case Stress</button>
+    </div>
+
+    <section class="hud-bar" aria-live="polite">
+      <span id="hudBadge" class="mode-badge">AUTONOMOUS AI</span>
+      <p id="hudThought" class="thought-text"></p>
+    </section>
+
+    <div class="grid">
+      <section class="panel">
+        <h2>Frontline Role Detection</h2>
+        <div id="servantsList" class="list"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Enemies &amp; Target Lock</h2>
+        <div id="enemiesList" class="list"></div>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-top: 16px;">
+      <h2>336-Permutation Card Optimizer Output</h2>
+      <div id="cardsList" class="cards"></div>
+    </section>
+  </main>
+
+  <script>
+    const FIXTURES = {
+      lotto: {
+        wave: 1,
+        totalWaves: 3,
+        badge: "AUTONOMOUS AI",
+        badgeClass: "",
+        thought: "W1/3 | Carry NP 50% -> Casting Support +50% NP Battery on Slot 2 (Primary Carry)",
+        servants: [
+          { name: "Altria Caster (Support)", np: 0, role: "SUPPORT", tag: "Targetable 50% Battery" },
+          { name: "Morgan (Carry)", np: 50, role: "PRIMARY_CARRY", tag: "Class Advantage • AoE NP" },
+          { name: "Koyanskaya of Light", np: 0, role: "SUPPORT", tag: "Buster +50% Ready" }
+        ],
+        enemies: [
+          { name: "Silver Door #1", hp: 38200, targeted: true, fullCharge: false },
+          { name: "Silver Door #2", hp: 41500, targeted: false, fullCharge: false },
+          { name: "Gold Automaton #3", hp: 54900, targeted: false, fullCharge: false }
+        ],
+        selectedChain: ["NP (Morgan)", "Buster (Morgan)", "Arts (Altria)"],
+        cards: [
+          { label: "NP: Morgan", color: "BUSTER", meta: "100% Ready • AoE", chosen: true },
+          { label: "Buster*", color: "BUSTER", meta: "WEAK • 80% Crit", chosen: true },
+          { label: "Arts", color: "ARTS", meta: "NP Gain", chosen: true },
+          { label: "Quick", color: "QUICK", meta: "10% Crit", chosen: false },
+          { label: "Quick", color: "QUICK", meta: "RESIST • 0%", chosen: false }
+        ]
+      },
+      mopup: {
+        wave: 1,
+        totalWaves: 3,
+        badge: "MOP-UP MODE",
+        badgeClass: "mop-up",
+        thought: "W1/3 [Mop-Up] 12k HP left -> Holding all skills/NPs • Picking Arts Chain (+20% NP)",
+        servants: [
+          { name: "Space Ishtar", np: 100, role: "PRIMARY_CARRY", tag: "NP Conserved for Wave 2" },
+          { name: "Altria Caster", np: 45, role: "SUPPORT", tag: "Skills Held" },
+          { name: "Altria Caster (Friend)", np: 30, role: "SUPPORT", tag: "Skills Held" }
+        ],
+        enemies: [
+          { name: "Straggler Skeleton", hp: 12500, targeted: true, fullCharge: false }
+        ],
+        selectedChain: ["Arts (Ishtar)", "Arts (Castoria)", "Arts (Friend)"],
+        cards: [
+          { label: "NP: Ishtar", color: "ARTS", meta: "LOCKED (Mop-Up)", chosen: false },
+          { label: "Arts", color: "ARTS", meta: "Arts Chain #1", chosen: true },
+          { label: "Arts", color: "ARTS", meta: "Arts Chain #2", chosen: true },
+          { label: "Arts", color: "ARTS", meta: "Arts Chain #3 (+20% NP)", chosen: true },
+          { label: "Buster", color: "BUSTER", meta: "Low NP Gain", chosen: false }
+        ]
+      },
+      boss: {
+        wave: 3,
+        totalWaves: 3,
+        badge: "BOSS LOCK + FINISHER",
+        badgeClass: "",
+        thought: "W3/3 [Boss Lock] Locking #2 (285k HP) -> Unleashing Oberon S3 on Carry -> NP + B + B* (1.4x Brave)",
+        servants: [
+          { name: "Oberon", np: 20, role: "SUPPORT", tag: "S3 Unlocked (Wave 3)" },
+          { name: "Melusine", np: 100, role: "PRIMARY_CARRY", tag: "Final Wave Finisher" },
+          { name: "Koyanskaya of Light", np: 40, role: "SUPPORT", tag: "All Buffs Applied" }
+        ],
+        enemies: [
+          { name: "Shadow Minion", hp: 24000, targeted: false, fullCharge: false },
+          { name: "Boss: Demon Pillar", hp: 285000, targeted: true, fullCharge: false },
+          { name: "Shadow Minion", hp: 26500, targeted: false, fullCharge: false }
+        ],
+        selectedChain: ["NP (Melusine)", "Buster (Melusine)", "Buster* (100% Crit)"],
+        cards: [
+          { label: "NP: Melusine", color: "BUSTER", meta: "100% Ready", chosen: true },
+          { label: "Buster", color: "BUSTER", meta: "Slot 2 (1.2x)", chosen: true },
+          { label: "Buster*", color: "BUSTER", meta: "Slot 3 (1.4x) • WEAK 100%", chosen: true },
+          { label: "Arts", color: "ARTS", meta: "10% Crit", chosen: false },
+          { label: "Quick", color: "QUICK", meta: "RESIST", chosen: false }
+        ]
+      },
+      stress: {
+        wave: 2,
+        totalWaves: 3,
+        badge: "ENEMY NP DANGER",
+        badgeClass: "danger",
+        thought: "W2/3 [Danger] Enemy #2 full NP charge -> Casting Castoria Solemn Defense before Carry 0% -> Battery",
+        servants: [
+          { name: "Altria Avalon (VeryLongServantDisplayNameStressTest)", np: 0, role: "SUPPORT", tag: "Invul Ready" },
+          { name: "Archetype: EARTH (Arcueid Brunestud)", np: 0, role: "PRIMARY_CARRY", tag: "0% NP • Needs Charge" },
+          { name: "Zhuge Liang (El-Melloi II)", np: 15, role: "SUPPORT", tag: "50% Charge Ready" }
+        ],
+        enemies: [
+          { name: "Spriggan", hp: 98400, targeted: false, fullCharge: false },
+          { name: "Chimera (Full NP Charge)", hp: 164200, targeted: true, fullCharge: true },
+          { name: "Automaton", hp: 41200, targeted: false, fullCharge: false }
+        ],
+        selectedChain: ["Buster (Carry)", "Arts (Support)", "Arts (Support)"],
+        cards: [
+          { label: "Buster*", color: "BUSTER", meta: "WEAK • 40% Crit", chosen: true },
+          { label: "Arts", color: "ARTS", meta: "NP Rebuild", chosen: true },
+          { label: "Arts", color: "ARTS", meta: "Slot 3 (1.4x)", chosen: true },
+          { label: "Quick", color: "QUICK", meta: "0% Crit", chosen: false },
+          { label: "Quick", color: "QUICK", meta: "RESIST", chosen: false }
+        ]
+      }
+    };
+
+    function renderFixture(key) {
+      const data = FIXTURES[key];
+      const badge = document.getElementById("hudBadge");
+      badge.textContent = data.badge;
+      badge.className = "mode-badge " + data.badgeClass;
+      document.getElementById("hudThought").textContent = data.thought;
+
+      const servantsEl = document.getElementById("servantsList");
+      servantsEl.innerHTML = data.servants.map(s => `
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title">${escapeHtml(s.name)}</div>
+            <div class="row-meta">${escapeHtml(s.tag)}</div>
+          </div>
+          <span class="pill ${s.role === "PRIMARY_CARRY" ? "carry" : ""}">${s.role} • ${s.np}% NP</span>
+        </div>
+      `).join("");
+
+      const enemiesEl = document.getElementById("enemiesList");
+      enemiesEl.innerHTML = data.enemies.map(e => `
+        <div class="row">
+          <div class="row-main">
+            <div class="row-title">${escapeHtml(e.name)}</div>
+            <div class="row-meta">${e.targeted ? "Crosshair Locked" : "Standby Target"}${e.fullCharge ? " • NP FULL" : ""}</div>
+          </div>
+          <span class="pill ${e.fullCharge ? "danger" : (e.targeted ? "boss" : "")}">${e.hp.toLocaleString("en-US")} HP</span>
+        </div>
+      `).join("");
+
+      const cardsEl = document.getElementById("cardsList");
+      cardsEl.innerHTML = data.cards.map(c => `
+        <div class="card-chip ${c.chosen ? "selected" : ""}">
+          <div class="card-color-${c.color}">${escapeHtml(c.label)}</div>
+          <div class="row-meta">${escapeHtml(c.meta)}</div>
+          <div class="row-meta">${c.chosen ? "Selected" : "Skipped"}</div>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    document.querySelectorAll("[data-fixture]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-fixture]").forEach(b => b.setAttribute("aria-pressed", "false"));
+        btn.setAttribute("aria-pressed", "true");
+        renderFixture(btn.dataset.fixture);
+      });
+    });
+
+    renderFixture("lotto");
+  </script>
+</body>
+</html>
