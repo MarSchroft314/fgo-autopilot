@@ -30,3 +30,12 @@ Take the first option that fully works:
 Never cut: validation at trust boundaries, error handling that prevents data loss, security, accessibility, the calibration real hardware needs, anything the user asked for.
 
 (Yes, this file also applies to agents working on the ponytail repo itself. Especially to them.)
+
+## Orchestrated Skills Registry
+
+All planning, execution, and subagent models working in this repository share the following installed skills:
+- **Ponytail (`DietrichGebert/ponytail`):** `ponytail`, `ponytail-audit`, `ponytail-review`, `ponytail-debt`, `ponytail-gain`, `ponytail-help`
+- **Impeccable:** `impeccable` (Material 3 Android & Operate mode craft)
+- **Emil Kowalski (`emilkowalski/skills`):** `ui-cheatsheet`, `break-ui`, `gestures`, `mobile-native`
+- **Google Gemini Skills (`google-gemini/gemini-skills`):** `gemini-api-cli`, `gemini-api-dev`, `gemini-live-api-dev`, `gemini-omni-flash-api`
+
