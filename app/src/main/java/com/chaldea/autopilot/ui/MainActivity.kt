@@ -21,13 +21,13 @@ import com.chaldea.autopilot.R
 import com.chaldea.autopilot.ai.AutonomousBattleBrain
 import com.chaldea.autopilot.databinding.ActivityMainBinding
 import com.chaldea.autopilot.domain.*
-import com.chaldea.autopilot.service.AutopilotAccessibilityService
 import com.chaldea.autopilot.service.ScreenCaptureService
+import com.chaldea.autopilot.service.TacticalInputEngine
 import com.google.android.material.snackbar.Snackbar
 
 /**
- * Material 3 setup dashboard with single-tap ChipGroup selectors, edge-to-edge insets,
- * live device readiness status, and an on-device Dry-Run AI Brain Tester.
+ * Play-Protect-Compliant Material 3 Control Center.
+ * Launches directly with Overlay HUD + MediaProjection (no BIND_ACCESSIBILITY_SERVICE required).
  */
 class MainActivity : AppCompatActivity() {
 
@@ -48,7 +48,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
             }
             startForegroundService(intent)
-            Snackbar.make(binding.root, "Tactical HUD active — switch to FGO.", Snackbar.LENGTH_LONG).show()
+            Snackbar.make(binding.root, "Tactical HUD & Target Reticle active — open FGO.", Snackbar.LENGTH_LONG).show()
             refreshPermissionStatus()
         } else {
             Snackbar.make(binding.root, "Screen capture permission is required for Live Vision.", Snackbar.LENGTH_SHORT).show()
@@ -99,14 +99,12 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupListeners() {
         binding.btnGrantOverlay.attachTactilePress()
-        binding.btnGrantAccessibility.attachTactilePress()
         binding.btnTestLotto.attachTactilePress()
         binding.btnTestMopUp.attachTactilePress()
         binding.btnTestBoss.attachTactilePress()
         binding.btnLaunchAutopilot.attachTactilePress()
 
         binding.btnGrantOverlay.setOnClickListener { openOverlaySettings() }
-        binding.btnGrantAccessibility.setOnClickListener { openAccessibilitySettings() }
 
         binding.btnTestLotto.setOnClickListener { runDryRunTest(scenario = 0) }
         binding.btnTestMopUp.setOnClickListener { runDryRunTest(scenario = 1) }
@@ -114,14 +112,8 @@ class MainActivity : AppCompatActivity() {
 
         binding.btnLaunchAutopilot.setOnClickListener {
             if (!Settings.canDrawOverlays(this)) {
-                Snackbar.make(binding.root, "Overlay HUD permission required.", Snackbar.LENGTH_LONG)
+                Snackbar.make(binding.root, "Floating Overlay permission required.", Snackbar.LENGTH_LONG)
                     .setAction("Grant") { openOverlaySettings() }
-                    .show()
-                return@setOnClickListener
-            }
-            if (AutopilotAccessibilityService.instance == null) {
-                Snackbar.make(binding.root, "Accessibility gesture service not active.", Snackbar.LENGTH_LONG)
-                    .setAction("Enable") { openAccessibilitySettings() }
                     .show()
                 return@setOnClickListener
             }
@@ -192,10 +184,6 @@ class MainActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
-    private fun openAccessibilitySettings() {
-        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-    }
-
     private fun saveCurrentConfig(): Boolean {
         val rawText = binding.etMopUpThreshold.text?.toString()?.trim().orEmpty()
         val parsed = rawText.toLongOrNull()
@@ -226,6 +214,8 @@ class MainActivity : AppCompatActivity() {
             else -> AppleType.COBALT
         }
 
+        TacticalInputEngine.autoShellTapEnabled = binding.cbShellAutoTap.isChecked
+
         ScreenCaptureService.currentConfig = AutopilotConfig(
             mode = modePref,
             mopUpHpThreshold = parsed,
@@ -241,18 +231,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshPermissionStatus() {
         val overlayOk = Settings.canDrawOverlays(this)
-        val accOk = AutopilotAccessibilityService.instance != null
-
         binding.tvOverlayBadge.text = if (overlayOk) "READY" else "REQUIRED"
         binding.tvOverlayBadge.setTextColor(
             ContextCompat.getColor(this, if (overlayOk) R.color.accent_quick_green else R.color.accent_command_gold)
         )
-
-        binding.tvAccBadge.text = if (accOk) "READY" else "REQUIRED"
-        binding.tvAccBadge.setTextColor(
-            ContextCompat.getColor(this, if (accOk) R.color.accent_quick_green else R.color.accent_command_gold)
-        )
-
         binding.btnLaunchAutopilot.text = if (ScreenCaptureService.isRunning) {
             "Stop Floating Tactical HUD"
         } else {

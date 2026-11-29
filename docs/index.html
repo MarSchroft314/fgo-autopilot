@@ -378,8 +378,8 @@
 
       <div class="actions-row">
         <button id="btnInstallPwa" class="btn btn-primary" hidden>Install Web App</button>
-        <a class="btn" href="https://github.com/MarSchroft314/fgo-autopilot/releases/download/v1.2.0/FGO-Autopilot.apk" download>
-          Download Android APK (v1.2.0)
+        <a class="btn" href="https://github.com/MarSchroft314/fgo-autopilot/releases/download/v1.3.0/FGO-Autopilot.apk" download>
+          Download Android APK (v1.3.0)
         </a>
       </div>
     </div>
@@ -470,14 +470,14 @@
     </section>
 
     <section class="panel" style="margin-top: 16px;">
-      <h2>Installing Native Android APK (If Play Protect Prompts)</h2>
+      <h2>Native Android APK (`v1.3.0`) &amp; Quick Start</h2>
       <p class="panel-copy">
-        Because native auto-battle requires Android Accessibility gesture dispatch (and browser-sideloaded APKs with Accessibility trigger Android 14/15 Play Protect's Enhanced Fraud Protection dialog), use either method below:
+        <code>v1.3.0</code> removes <code>BIND_ACCESSIBILITY_SERVICE</code> completely so Google Play Protect Enhanced Fraud Protection does not block installation, and uses a 100% touch-pass-through Tactical Target Reticle Overlay + local Shell/ADB tap engine.
       </p>
       <ol class="steps-list">
-        <li><strong>Fastest USB Install (Never Blocked):</strong> Connect phone via USB Debugging and run <code>adb install -r FGO-Autopilot.apk</code>.</li>
-        <li><strong>Phone Browser Install:</strong> Open <strong>Google Play Store → Profile Icon → Play Protect → Settings Gear → Scan apps with Play Protect (Pause temporarily)</strong>, install <code>FGO-Autopilot.apk</code> (v1.2.0 Release Signed), then re-enable Play Protect scanning.</li>
-        <li><strong>Android 13–15 Accessibility Unlock:</strong> Open <strong>Settings → Apps → FGO Autopilot → ⋮ (top-right) → Allow restricted settings</strong>, then enable FGO Autopilot in Accessibility.</li>
+        <li><strong>Install Directly on Phone:</strong> Download <code>FGO-Autopilot.apk</code> (v1.3.0) above and tap Install.</li>
+        <li><strong>One Permission Setup:</strong> Grant <strong>Floating Tactical HUD &amp; Reticle</strong> (Display over other apps) and tap <strong>Start Floating Tactical HUD</strong>.</li>
+        <li><strong>Live FGO Vision:</strong> Switch to FGO—the HUD displays the Thought Bubble and highlights exact Skills, Boss Targets, and optimal Command Cards right on your screen.</li>
       </ol>
     </section>
   </main>

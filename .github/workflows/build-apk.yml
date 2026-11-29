@@ -55,14 +55,15 @@ jobs:
           name: FGO-Autopilot-APK
           path: FGO-Autopilot.apk
 
-      - name: Publish APK to GitHub Release v1.2.0
+      - name: Publish APK to GitHub Release v1.3.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
-          name: FGO Autopilot v1.2.0 (Release Signed)
+          tag_name: v1.3.0
+          name: FGO Autopilot v1.3.0 (Play-Protect Compliant)
           body: |
-            Release-signed Android APK (`v1.2.0`) for **FGO Autopilot** + Live PWA Companion at https://marschroft314.github.io/fgo-autopilot/.
-            - Zero `INTERNET` permission
-            - Minimized Accessibility flags (no window-event snooping)
-            - V1/V2/V3 Release Certificate Signing
+            Play-Protect-compliant Release APK (`v1.3.0`) for **FGO Autopilot** + Live PWA at https://marschroft314.github.io/fgo-autopilot/.
+            - Removed `BIND_ACCESSIBILITY_SERVICE` (zero Enhanced Fraud Protection trigger permissions)
+            - Zero `INTERNET` permission (100% offline)
+            - Pass-Through Tactical Target Reticle Overlay + Shell/ADB Auto-Tap Engine
+            - Raster PNG mipmap icons (`mdpi`–`xxxhdpi`) + V1/V2/V3 Release Signing
           files: FGO-Autopilot.apk

@@ -2,10 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        PRIVACY GUARANTEE:
-        We explicitly DO NOT request android.permission.INTERNET or ACCESS_NETWORK_STATE.
-        Android OS enforces at the kernel/network layer that this app cannot transmit
-        screenshots, game state, or data anywhere.
+        PRIVACY & PLAY PROTECT COMPLIANCE:
+        - Explicitly NO android.permission.INTERNET (100% offline).
+        - Explicitly NO BIND_ACCESSIBILITY_SERVICE, READ_SMS, or BIND_NOTIFICATION_LISTENER_SERVICE,
+          so Google Play Protect Enhanced Fraud Protection does not block installation.
     -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -14,9 +14,9 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:roundIcon="@drawable/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.FgoAutopilot">
 
@@ -28,19 +28,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <service
-            android:name=".service.AutopilotAccessibilityService"
-            android:exported="false"
-            android:label="@string/accessibility_service_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
 
         <service
             android:name=".service.ScreenCaptureService"

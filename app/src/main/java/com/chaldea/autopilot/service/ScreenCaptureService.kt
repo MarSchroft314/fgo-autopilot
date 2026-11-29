@@ -24,6 +24,8 @@ import com.chaldea.autopilot.ai.AutonomousBattleBrain
 import com.chaldea.autopilot.ai.WatchAndLearnEngine
 import com.chaldea.autopilot.domain.*
 import com.chaldea.autopilot.ui.FloatingHudOverlay
+import com.chaldea.autopilot.ui.TargetReticle
+import com.chaldea.autopilot.ui.TargetReticleOverlay
 import com.chaldea.autopilot.viewport.GameViewport
 import com.chaldea.autopilot.vision.BattleScreenAnalyzer
 import com.chaldea.autopilot.vision.SnipTemplateKey
@@ -64,6 +66,7 @@ class ScreenCaptureService : Service() {
     private lateinit var watchAndLearn: WatchAndLearnEngine
     private val brain = AutonomousBattleBrain()
     private var hudOverlay: FloatingHudOverlay? = null
+    private var reticleOverlay: TargetReticleOverlay? = null
 
     @Volatile
     private var isPaused: Boolean = true
@@ -80,11 +83,6 @@ class ScreenCaptureService : Service() {
         initViewport()
         analyzer = BattleScreenAnalyzer(viewport, snipper)
         watchAndLearn = WatchAndLearnEngine(viewport)
-
-        AutopilotAccessibilityService.onEmergencyStopRequested = {
-            isPaused = true
-            hudOverlay?.updateStatus("PAUSED (Vol-Down Kill Switch)", isMopUp = false, isPaused = true)
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -137,11 +135,15 @@ class ScreenCaptureService : Service() {
     }
 
     private fun showHud() {
+        if (reticleOverlay == null) {
+            reticleOverlay = TargetReticleOverlay(this).also { it.show() }
+        }
         if (hudOverlay != null) return
         hudOverlay = FloatingHudOverlay(
             context = this,
             onTogglePlayPause = {
                 isPaused = !isPaused
+                if (isPaused) reticleOverlay?.clear()
                 val msg = if (isPaused) "Paused — Tap Play to resume" else "AI Active — Scanning screen..."
                 hudOverlay?.updateStatus(msg, isMopUp = false, isPaused = isPaused)
             },
@@ -227,36 +229,36 @@ class ScreenCaptureService : Service() {
     }
 
     private suspend fun executeAction(action: BattleAction) {
-        val acc = AutopilotAccessibilityService.instance ?: return
         val jitter = currentConfig.humanizerJitterRadiusRatio
+        reticleOverlay?.updateTargets(buildReticles(action))
 
         when (action) {
-            is BattleAction.TapEnemyTarget -> acc.tapHumanized(viewport.enemyTarget(action.enemySlot), jitter)
+            is BattleAction.TapEnemyTarget -> TacticalInputEngine.tapHumanized(viewport.enemyTarget(action.enemySlot), jitter)
             is BattleAction.UseServantSkill -> {
-                acc.tapHumanized(viewport.skillButton(action.servantSlot, action.skillIndex), jitter)
+                TacticalInputEngine.tapHumanized(viewport.skillButton(action.servantSlot, action.skillIndex), jitter)
                 if (action.targetServantSlot != null) {
                     delay(550L)
-                    acc.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
+                    TacticalInputEngine.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
                 }
             }
-            is BattleAction.SelectSkillTarget -> acc.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
+            is BattleAction.SelectSkillTarget -> TacticalInputEngine.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
             is BattleAction.UseMasterSkill -> {
-                acc.tapHumanized(viewport.masterSkillMenuButton, jitter)
+                TacticalInputEngine.tapHumanized(viewport.masterSkillMenuButton, jitter)
                 delay(420L)
-                acc.tapHumanized(viewport.masterSkillButton(action.skillIndex), jitter)
+                TacticalInputEngine.tapHumanized(viewport.masterSkillButton(action.skillIndex), jitter)
                 if (action.targetServantSlot != null) {
                     delay(500L)
-                    acc.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
+                    TacticalInputEngine.tapHumanized(viewport.skillTargetServant(action.targetServantSlot), jitter)
                 }
             }
             is BattleAction.OrderChangeSwap -> {
-                acc.tapHumanized(viewport.orderChangeSlot(action.frontSlot), jitter)
+                TacticalInputEngine.tapHumanized(viewport.orderChangeSlot(action.frontSlot), jitter)
                 delay(280L)
-                acc.tapHumanized(viewport.orderChangeSlot(action.backSlot), jitter)
+                TacticalInputEngine.tapHumanized(viewport.orderChangeSlot(action.backSlot), jitter)
                 delay(280L)
-                acc.tapHumanized(viewport.orderChangeConfirmButton, jitter)
+                TacticalInputEngine.tapHumanized(viewport.orderChangeConfirmButton, jitter)
             }
-            is BattleAction.OpenAttackMenu -> acc.tapHumanized(viewport.attackButton, jitter)
+            is BattleAction.OpenAttackMenu -> TacticalInputEngine.tapHumanized(viewport.attackButton, jitter)
             is BattleAction.ExecuteCardChain -> {
                 for (cardId in action.cardIds) {
                     val region = if (cardId >= 5) {
@@ -264,48 +266,73 @@ class ScreenCaptureService : Service() {
                     } else {
                         viewport.faceCardSlot(cardId)
                     }
-                    acc.tapHumanized(region, jitter)
+                    TacticalInputEngine.tapHumanized(region, jitter)
                     delay(180L)
                 }
             }
             is BattleAction.TapResultNext -> {
-                acc.tapHumanized(viewport.resultNextButton, jitter)
+                TacticalInputEngine.tapHumanized(viewport.resultNextButton, jitter)
                 if (wasInBattleThisRun) {
                     completedRuns++
                     wasInBattleThisRun = false
                 }
             }
-            is BattleAction.TapRepeatQuest -> acc.tapHumanized(viewport.repeatQuestButton, jitter)
+            is BattleAction.TapRepeatQuest -> TacticalInputEngine.tapHumanized(viewport.repeatQuestButton, jitter)
             is BattleAction.RefillApple -> {
-                acc.tapHumanized(viewport.appleOptionButton(action.appleType), jitter)
+                TacticalInputEngine.tapHumanized(viewport.appleOptionButton(action.appleType), jitter)
                 if (action.appleType != AppleType.NONE) {
                     delay(480L)
-                    acc.tapHumanized(viewport.appleConfirmButton, jitter)
+                    TacticalInputEngine.tapHumanized(viewport.appleConfirmButton, jitter)
                 } else {
                     isPaused = true
                 }
             }
-            is BattleAction.PickBestSupport -> acc.tapHumanized(viewport.firstSupportSlot, jitter)
-            is BattleAction.SelectSupportSlot -> acc.tapHumanized(viewport.supportServantSlot(action.slotIndex), jitter)
+            is BattleAction.PickBestSupport -> TacticalInputEngine.tapHumanized(viewport.firstSupportSlot, jitter)
+            is BattleAction.SelectSupportSlot -> TacticalInputEngine.tapHumanized(viewport.supportServantSlot(action.slotIndex), jitter)
             is BattleAction.ScrollSupportList -> {
                 val cx = viewport.gameBounds.centerX
                 val startY = viewport.gameBounds.top + viewport.gameHeight * 0.72f
                 val endY = viewport.gameBounds.top + viewport.gameHeight * 0.32f
-                acc.swipeHumanized(cx, startY, cx, endY)
+                TacticalInputEngine.swipeHumanized(cx, startY, cx, endY)
             }
             is BattleAction.RefreshSupportList -> {
-                acc.tapHumanized(viewport.supportRefreshButton, jitter)
+                TacticalInputEngine.tapHumanized(viewport.supportRefreshButton, jitter)
                 delay(420L)
-                acc.tapHumanized(viewport.supportRefreshConfirmButton, jitter)
+                TacticalInputEngine.tapHumanized(viewport.supportRefreshConfirmButton, jitter)
             }
-            is BattleAction.TapLottoSpin -> acc.tapHumanized(viewport.lottoSpinButton, jitter)
+            is BattleAction.TapLottoSpin -> TacticalInputEngine.tapHumanized(viewport.lottoSpinButton, jitter)
             is BattleAction.TapLottoReset -> {
-                acc.tapHumanized(viewport.lottoResetButton, jitter)
+                TacticalInputEngine.tapHumanized(viewport.lottoResetButton, jitter)
                 delay(450L)
-                acc.tapHumanized(viewport.lottoResetConfirmButton, jitter)
+                TacticalInputEngine.tapHumanized(viewport.lottoResetConfirmButton, jitter)
             }
             is BattleAction.Wait -> delay(450L)
         }
+    }
+
+    private fun buildReticles(action: BattleAction): List<TargetReticle> = when (action) {
+        is BattleAction.TapEnemyTarget -> listOf(TargetReticle(viewport.enemyTarget(action.enemySlot), "BOSS LOCK", true))
+        is BattleAction.UseServantSkill -> buildList {
+            add(TargetReticle(viewport.skillButton(action.servantSlot, action.skillIndex), "SKILL", true))
+            if (action.targetServantSlot != null) {
+                add(TargetReticle(viewport.skillTargetServant(action.targetServantSlot), "TARGET", false))
+            }
+        }
+        is BattleAction.SelectSkillTarget -> listOf(TargetReticle(viewport.skillTargetServant(action.targetServantSlot), "TARGET", true))
+        is BattleAction.UseMasterSkill -> listOf(TargetReticle(viewport.masterSkillButton(action.skillIndex), "MASTER", true))
+        is BattleAction.OpenAttackMenu -> listOf(TargetReticle(viewport.attackButton, "ATTACK", true))
+        is BattleAction.ExecuteCardChain -> action.cardIds.mapIndexed { idx, cardId ->
+            val r = if (cardId >= 5) viewport.npCardSlot(cardId - 5) else viewport.faceCardSlot(cardId)
+            TargetReticle(r, "CARD #${idx + 1}", idx == 0)
+        }
+        is BattleAction.SelectSupportSlot -> listOf(TargetReticle(viewport.supportServantSlot(action.slotIndex), "SUPPORT", true))
+        is BattleAction.RefreshSupportList -> listOf(TargetReticle(viewport.supportRefreshButton, "REFRESH", true))
+        is BattleAction.TapLottoSpin -> listOf(TargetReticle(viewport.lottoSpinButton, "10x SPIN", true))
+        is BattleAction.TapLottoReset -> listOf(TargetReticle(viewport.lottoResetButton, "RESET BOX", true))
+        is BattleAction.TapResultNext -> listOf(TargetReticle(viewport.resultNextButton, "NEXT", true))
+        is BattleAction.TapRepeatQuest -> listOf(TargetReticle(viewport.repeatQuestButton, "REPEAT", true))
+        is BattleAction.RefillApple -> listOf(TargetReticle(viewport.appleOptionButton(action.appleType), "APPLE", true))
+        else -> emptyList()
     }
 
     private fun acquireLatestBitmap(): Bitmap? {
@@ -347,7 +374,7 @@ class ScreenCaptureService : Service() {
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.app_name))
-            .setContentText("Autonomous FGO Tactical Engine Active (Vol-Down to Stop)")
+            .setContentText("FGO Autopilot Active (HUD + Pass-Through Target Reticle)")
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setOngoing(true)
             .build()
@@ -359,6 +386,7 @@ class ScreenCaptureService : Service() {
         loopJob?.cancel()
         serviceScope.cancel()
         hudOverlay?.dismiss()
+        reticleOverlay?.dismiss()
         virtualDisplay?.release()
         imageReader?.close()
         mediaProjection?.stop()
