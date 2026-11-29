@@ -27,11 +27,27 @@ jobs:
         with:
           gradle-version: 8.7
 
-      - name: Run Unit Tests & Build Debug APK
-        run: gradle testDebugUnitTest assembleDebug --stacktrace
+      - name: Generate Release Signing Keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore "${{ github.workspace }}/release-keystore.p12" \
+            -storetype PKCS12 \
+            -alias fgoautopilot \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "FgoAutopilotRelease2026" \
+            -keypass "FgoAutopilotRelease2026" \
+            -dname "CN=FGO Autopilot, O=Chaldea Tools, C=US"
+
+      - name: Run Unit Tests & Build Release-Signed APK
+        env:
+          RELEASE_STORE_FILE: ${{ github.workspace }}/release-keystore.p12
+          RELEASE_STORE_PASSWORD: FgoAutopilotRelease2026
+          RELEASE_KEY_ALIAS: fgoautopilot
+          RELEASE_KEY_PASSWORD: FgoAutopilotRelease2026
+        run: gradle testDebugUnitTest assembleRelease --stacktrace
 
       - name: Prepare FGO-Autopilot.apk
-        run: cp app/build/outputs/apk/debug/app-debug.apk FGO-Autopilot.apk
+        run: cp app/build/outputs/apk/release/app-release.apk FGO-Autopilot.apk
 
       - name: Upload APK Workflow Artifact
         uses: actions/upload-artifact@v4
@@ -39,11 +55,14 @@ jobs:
           name: FGO-Autopilot-APK
           path: FGO-Autopilot.apk
 
-      - name: Publish APK to GitHub Release
+      - name: Publish APK to GitHub Release v1.2.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: FGO Autopilot v1.1.0
+          tag_name: v1.2.0
+          name: FGO Autopilot v1.2.0 (Release Signed)
           body: |
-            Installable Android APK for **FGO Autopilot** (zero internet permission, autonomous Battle AI, 10/10/10 Support Scanner, Lotto Auto-Spinner, and Material 3 Tactical UI).
+            Release-signed Android APK (`v1.2.0`) for **FGO Autopilot** + Live PWA Companion at https://marschroft314.github.io/fgo-autopilot/.
+            - Zero `INTERNET` permission
+            - Minimized Accessibility flags (no window-event snooping)
+            - V1/V2/V3 Release Certificate Signing
           files: FGO-Autopilot.apk

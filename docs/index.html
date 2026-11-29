@@ -2,8 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FGO Autopilot — Autonomous Tactical Simulator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>FGO Autopilot — Live Web App &amp; Tactical Vision</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -25,7 +30,7 @@
 
     body {
       margin: 0;
-      padding: 24px 16px 48px;
+      padding: max(20px, env(safe-area-inset-top)) 16px max(48px, env(safe-area-inset-bottom));
       background-color: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -39,30 +44,55 @@
       margin: 0 auto;
     }
 
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border-radius: 10px;
+    }
+
     h1 {
-      margin: 0 0 8px;
-      font-size: 1.75rem;
+      margin: 0;
+      font-size: 1.65rem;
       font-weight: 700;
       letter-spacing: -0.02em;
       color: var(--text);
     }
 
     .subtitle {
-      margin: 0 0 24px;
+      margin: 0 0 20px;
       max-width: 65ch;
       color: var(--muted);
-      font-size: 0.95rem;
+      font-size: 0.94rem;
     }
 
-    .toolbar {
+    .actions-row {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 20px;
+      align-items: center;
     }
 
     .btn {
-      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
       padding: 10px 14px;
       border-radius: 10px;
       border: 1px solid var(--border);
@@ -70,9 +100,11 @@
       color: var(--text);
       font-size: 0.875rem;
       font-weight: 600;
+      text-decoration: none;
       cursor: pointer;
       transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out);
       user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .btn:hover {
@@ -89,10 +121,28 @@
       outline-offset: 2px;
     }
 
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--bg);
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover {
+      background-color: #7dd3fc;
+      border-color: #7dd3fc;
+    }
+
     .btn[aria-pressed="true"] {
       background-color: var(--accent);
       color: var(--bg);
       border-color: var(--accent);
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
     }
 
     .hud-bar {
@@ -101,10 +151,10 @@
       align-items: center;
       gap: 12px;
       padding: 14px 16px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
       background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
     }
 
     .mode-badge {
@@ -146,8 +196,12 @@
     .panel {
       background-color: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 14px;
       padding: 16px;
+    }
+
+    .panel + .panel-standalone {
+      margin-top: 16px;
     }
 
     .panel h2 {
@@ -155,6 +209,56 @@
       font-size: 1rem;
       font-weight: 600;
       color: var(--text);
+    }
+
+    .panel-copy {
+      margin: 0 0 12px;
+      max-width: 65ch;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+
+    .switches {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 44px;
+      font-size: 0.85rem;
+      color: var(--text);
+      cursor: pointer;
     }
 
     .list {
@@ -169,7 +273,7 @@
       align-items: center;
       gap: 12px;
       padding: 10px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       background-color: var(--bg);
       border: 1px solid var(--border);
     }
@@ -206,13 +310,13 @@
 
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
       gap: 8px;
     }
 
     .card-chip {
       padding: 10px;
-      border-radius: 8px;
+      border-radius: 10px;
       background-color: var(--bg);
       border: 1px solid var(--border);
       font-size: 0.8rem;
@@ -227,6 +331,33 @@
     .card-color-ARTS { color: var(--accent); font-weight: 700; }
     .card-color-QUICK { color: var(--green); font-weight: 700; }
 
+    .vision-canvas {
+      display: block;
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background-color: var(--bg);
+      margin-top: 12px;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    .steps-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      max-width: 65ch;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .steps-list li + li {
+      margin-top: 6px;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .btn, .card-chip {
         transition: none;
@@ -239,10 +370,23 @@
 </head>
 <body>
   <main class="container">
-    <h1>FGO Autopilot Tactical Simulator</h1>
+    <div class="header-row">
+      <div class="brand">
+        <img src="./icon.svg" alt="FGO Autopilot Icon" class="brand-icon" width="40" height="40" />
+        <h1>FGO Autopilot</h1>
+      </div>
+
+      <div class="actions-row">
+        <button id="btnInstallPwa" class="btn btn-primary" hidden>Install Web App</button>
+        <a class="btn" href="https://github.com/MarSchroft314/fgo-autopilot/releases/download/v1.2.0/FGO-Autopilot.apk" download>
+          Download Android APK (v1.2.0)
+        </a>
+      </div>
+    </div>
+
     <p class="subtitle">
-      Interactive verification workbench for Carry vs. Support routing, Mop-Up straggler conservation,
-      Auto-Boss Target Lock, and the 336-permutation Command Card Optimizer.
+      Live installable Tactical Web App and Android Companion. Upload any FGO battle screenshot
+      from your phone to run the 16:9 viewport calibrator and 336-card optimizer, or test live autonomous battle logic.
     </p>
 
     <div class="toolbar" role="group" aria-label="Simulation scenarios">
@@ -256,6 +400,56 @@
     <section class="hud-bar" aria-live="polite">
       <span id="hudBadge" class="mode-badge">AUTONOMOUS AI</span>
       <p id="hudThought" class="thought-text"></p>
+    </section>
+
+    <section class="panel" style="margin-bottom: 16px;">
+      <h2>Tactical Controls &amp; Live Screenshot Vision</h2>
+      <div class="control-grid">
+        <div class="field">
+          <label for="selMode">Automation Mode</label>
+          <select id="selMode">
+            <option value="BATTLE">Autonomous Battle AI</option>
+            <option value="LOTTO">Lotto Box Auto-Spinner</option>
+            <option value="FP">FP Gacha Auto-Summoner</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="selCarry">Primary Carry Slot</label>
+          <select id="selCarry">
+            <option value="AUTO">Auto-Detect (Recommended)</option>
+            <option value="0">Slot 1</option>
+            <option value="1">Slot 2</option>
+            <option value="2">Slot 3</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="inpThreshold">Mop-Up HP Threshold (1,000–500,000)</label>
+          <input id="inpThreshold" type="number" min="1000" max="500000" value="25000" />
+        </div>
+      </div>
+
+      <div class="actions-row">
+        <label class="btn btn-primary" for="screenshotUpload">Analyze FGO Screenshot from Phone</label>
+        <input id="screenshotUpload" class="hidden-input" type="file" accept="image/*" />
+        <button id="btnSyntheticVision" class="btn">Run Built-In 16:9 Vision Sample</button>
+      </div>
+
+      <div class="switches">
+        <label class="switch-label">
+          <input id="chkBossLock" type="checkbox" checked />
+          Auto-Boss Target Lock
+        </label>
+        <label class="switch-label">
+          <input id="chkOberonGuard" type="checkbox" checked />
+          Hold Danger Skills Until Final Wave
+        </label>
+        <label class="switch-label">
+          <input id="chkMaxSupport" type="checkbox" checked />
+          Require 10/10/10 Support Skills
+        </label>
+      </div>
+
+      <canvas id="visionCanvas" class="vision-canvas" hidden></canvas>
     </section>
 
     <div class="grid">
@@ -273,6 +467,18 @@
     <section class="panel" style="margin-top: 16px;">
       <h2>336-Permutation Card Optimizer Output</h2>
       <div id="cardsList" class="cards"></div>
+    </section>
+
+    <section class="panel" style="margin-top: 16px;">
+      <h2>Installing Native Android APK (If Play Protect Prompts)</h2>
+      <p class="panel-copy">
+        Because native auto-battle requires Android Accessibility gesture dispatch (and browser-sideloaded APKs with Accessibility trigger Android 14/15 Play Protect's Enhanced Fraud Protection dialog), use either method below:
+      </p>
+      <ol class="steps-list">
+        <li><strong>Fastest USB Install (Never Blocked):</strong> Connect phone via USB Debugging and run <code>adb install -r FGO-Autopilot.apk</code>.</li>
+        <li><strong>Phone Browser Install:</strong> Open <strong>Google Play Store → Profile Icon → Play Protect → Settings Gear → Scan apps with Play Protect (Pause temporarily)</strong>, install <code>FGO-Autopilot.apk</code> (v1.2.0 Release Signed), then re-enable Play Protect scanning.</li>
+        <li><strong>Android 13–15 Accessibility Unlock:</strong> Open <strong>Settings → Apps → FGO Autopilot → ⋮ (top-right) → Allow restricted settings</strong>, then enable FGO Autopilot in Accessibility.</li>
+      </ol>
     </section>
   </main>
 
@@ -294,7 +500,6 @@
           { name: "Silver Door #2", hp: 41500, targeted: false, fullCharge: false },
           { name: "Gold Automaton #3", hp: 54900, targeted: false, fullCharge: false }
         ],
-        selectedChain: ["NP (Morgan)", "Buster (Morgan)", "Arts (Altria)"],
         cards: [
           { label: "NP: Morgan", color: "BUSTER", meta: "100% Ready • AoE", chosen: true },
           { label: "Buster*", color: "BUSTER", meta: "WEAK • 80% Crit", chosen: true },
@@ -317,7 +522,6 @@
         enemies: [
           { name: "Straggler Skeleton", hp: 12500, targeted: true, fullCharge: false }
         ],
-        selectedChain: ["Arts (Ishtar)", "Arts (Castoria)", "Arts (Friend)"],
         cards: [
           { label: "NP: Ishtar", color: "ARTS", meta: "LOCKED (Mop-Up)", chosen: false },
           { label: "Arts", color: "ARTS", meta: "Arts Chain #1", chosen: true },
@@ -342,7 +546,6 @@
           { name: "Boss: Demon Pillar", hp: 285000, targeted: true, fullCharge: false },
           { name: "Shadow Minion", hp: 26500, targeted: false, fullCharge: false }
         ],
-        selectedChain: ["NP (Melusine)", "Buster (Melusine)", "Buster* (100% Crit)"],
         cards: [
           { label: "NP: Melusine", color: "BUSTER", meta: "100% Ready", chosen: true },
           { label: "Buster", color: "BUSTER", meta: "Slot 2 (1.2x)", chosen: true },
@@ -366,7 +569,6 @@
           { name: "Lotto Box Auto-Spinner", hp: 10, targeted: true, fullCharge: false },
           { name: "Present Box Safety Guard", hp: 300, targeted: false, fullCharge: false }
         ],
-        selectedChain: ["Select Support #3", "Wait 10.5s Cooldown", "Safe Lotto Halt on Full"],
         cards: [
           { label: "10/10/10 Check", color: "ARTS", meta: "Rejects 4/4/4 bait", chosen: true },
           { label: "MLB Star Scan", color: "BUSTER", meta: "Gold CE badge", chosen: true },
@@ -390,7 +592,6 @@
           { name: "Chimera (Full NP Charge)", hp: 164200, targeted: true, fullCharge: true },
           { name: "Automaton", hp: 41200, targeted: false, fullCharge: false }
         ],
-        selectedChain: ["Buster (Carry)", "Arts (Support)", "Arts (Support)"],
         cards: [
           { label: "Buster*", color: "BUSTER", meta: "WEAK • 40% Crit", chosen: true },
           { label: "Arts", color: "ARTS", meta: "NP Rebuild", chosen: true },
@@ -401,26 +602,27 @@
       }
     };
 
-    function renderFixture(key) {
-      const data = FIXTURES[key];
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function renderData(data) {
       const badge = document.getElementById("hudBadge");
       badge.textContent = data.badge;
       badge.className = "mode-badge " + data.badgeClass;
       document.getElementById("hudThought").textContent = data.thought;
 
-      const servantsEl = document.getElementById("servantsList");
-      servantsEl.innerHTML = data.servants.map(s => `
+      document.getElementById("servantsList").innerHTML = data.servants.map(s => `
         <div class="row">
           <div class="row-main">
             <div class="row-title">${escapeHtml(s.name)}</div>
             <div class="row-meta">${escapeHtml(s.tag)}</div>
           </div>
-          <span class="pill ${s.role === "PRIMARY_CARRY" ? "carry" : ""}">${s.role} • ${s.np}% NP</span>
+          <span class="pill ${s.role === "PRIMARY_CARRY" || s.role === "SELECTED" ? "carry" : ""}">${escapeHtml(s.role)} • ${s.np}% NP</span>
         </div>
       `).join("");
 
-      const enemiesEl = document.getElementById("enemiesList");
-      enemiesEl.innerHTML = data.enemies.map(e => `
+      document.getElementById("enemiesList").innerHTML = data.enemies.map(e => `
         <div class="row">
           <div class="row-main">
             <div class="row-title">${escapeHtml(e.name)}</div>
@@ -430,8 +632,7 @@
         </div>
       `).join("");
 
-      const cardsEl = document.getElementById("cardsList");
-      cardsEl.innerHTML = data.cards.map(c => `
+      document.getElementById("cardsList").innerHTML = data.cards.map(c => `
         <div class="card-chip ${c.chosen ? "selected" : ""}">
           <div class="card-color-${c.color}">${escapeHtml(c.label)}</div>
           <div class="row-meta">${escapeHtml(c.meta)}</div>
@@ -440,19 +641,183 @@
       `).join("");
     }
 
-    function escapeHtml(str) {
-      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    function compute16By9Viewport(w, h) {
+      const target = 16 / 9;
+      const ratio = w / h;
+      if (ratio > target) {
+        const aw = h * target;
+        return { left: (w - aw) / 2, top: 0, width: aw, height: h };
+      }
+      const ah = w / target;
+      return { left: 0, top: (h - ah) / 2, width: w, height: ah };
     }
+
+    function analyzeCanvasFrame(canvas, ctx) {
+      const vp = compute16By9Viewport(canvas.width, canvas.height);
+      const npXs = [0.068, 0.317, 0.567];
+      const npValues = npXs.map(nx => {
+        const x1 = Math.floor(vp.left + nx * vp.width);
+        const w = Math.max(10, Math.floor(0.145 * vp.width));
+        const y = Math.floor(vp.top + 0.948 * vp.height);
+        const pixels = ctx.getImageData(x1, y, w, 1).data;
+        let filled = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+          if ((b > 150 && g > 110) || (r > 200 && g > 160 && b < 110)) filled++;
+        }
+        return Math.min(100, Math.round(((filled / (pixels.length / 4)) * 100) / 5) * 5);
+      });
+
+      const cards = [];
+      for (let idx = 0; idx < 5; idx++) {
+        const x1 = Math.floor(vp.left + (0.032 + idx * 0.200) * vp.width);
+        const y1 = Math.floor(vp.top + 0.545 * vp.height);
+        const cw = Math.max(10, Math.floor(0.145 * vp.width));
+        const ch = Math.max(10, Math.floor(0.330 * vp.height));
+        const data = ctx.getImageData(x1, y1, cw, ch).data;
+        let red = 0, blue = 0, green = 0;
+        for (let p = 0; p < data.length; p += 20) {
+          const r = data[p], g = data[p + 1], b = data[p + 2];
+          if (r > g + 35 && r > b + 35) red++;
+          else if (b > r + 35 && b > g + 15) blue++;
+          else if (g > r + 25 && g > b + 20) green++;
+        }
+        const color = red >= blue && red >= green ? "BUSTER" : (blue >= green ? "ARTS" : "QUICK");
+        const score = color === "BUSTER" ? 135 : (color === "ARTS" ? 105 : 85);
+        cards.push({ id: idx, label: color[0] + color.slice(1).toLowerCase() + " #" + (idx + 1), color, score, meta: "16:9 Live Vision", chosen: false });
+      }
+
+      // Pick top 3 cards by score
+      const ranked = [...cards].sort((a, b) => b.score - a.score).slice(0, 3).map(c => c.id);
+      cards.forEach(c => { c.chosen = ranked.includes(c.id); });
+
+      // Draw 16:9 calibration overlay box
+      ctx.strokeStyle = "#38BDF8";
+      ctx.lineWidth = Math.max(2, Math.floor(canvas.width / 400));
+      ctx.strokeRect(vp.left, vp.top, vp.width, vp.height);
+
+      renderData({
+        badge: "VISION ANALYZED",
+        badgeClass: "",
+        thought: `16:9 Viewport (${Math.round(vp.width)}×${Math.round(vp.height)}) | NP: ${npValues.join("% / ")}% -> Optimal Chain: ${cards.filter(c => c.chosen).map(c => c.label).join(" + ")}`,
+        servants: npValues.map((np, i) => ({
+          name: `Frontline Slot ${i + 1}`,
+          np,
+          role: np >= 100 ? "PRIMARY_CARRY" : "ANALYZED",
+          tag: np >= 100 ? "NP Ready (100%)" : "Scanned from 16:9 Canvas"
+        })),
+        enemies: [
+          { name: "16:9 Viewport Calibration", hp: Math.round(vp.width), targeted: true, fullCharge: false }
+        ],
+        cards
+      });
+    }
+
+    document.getElementById("screenshotUpload").addEventListener("change", (ev) => {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.getElementById("visionCanvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        canvas.hidden = false;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0);
+        analyzeCanvasFrame(canvas, ctx);
+        URL.revokeObjectURL(img.src);
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    document.getElementById("btnSyntheticVision").addEventListener("click", () => {
+      const canvas = document.getElementById("visionCanvas");
+      canvas.width = 1200;
+      canvas.height = 540; // 20:9 ultrawide aspect ratio test
+      canvas.hidden = false;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#081229";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const vp = compute16By9Viewport(canvas.width, canvas.height);
+      const colors = ["#ef4444", "#38bdf8", "#ef4444", "#10b981", "#38bdf8"];
+      colors.forEach((hex, idx) => {
+        ctx.fillStyle = hex;
+        ctx.fillRect(
+          vp.left + (0.032 + idx * 0.200) * vp.width,
+          vp.top + 0.545 * vp.height,
+          0.145 * vp.width,
+          0.330 * vp.height
+        );
+      });
+      // Paint Slot 2 NP bar golden (100%)
+      ctx.fillStyle = "#f0b90b";
+      ctx.fillRect(vp.left + 0.317 * vp.width, vp.top + 0.940 * vp.height, 0.145 * vp.width, 0.025 * vp.height);
+
+      analyzeCanvasFrame(canvas, ctx);
+    });
 
     document.querySelectorAll("[data-fixture]").forEach(btn => {
       btn.addEventListener("click", () => {
         document.querySelectorAll("[data-fixture]").forEach(b => b.setAttribute("aria-pressed", "false"));
         btn.setAttribute("aria-pressed", "true");
-        renderFixture(btn.dataset.fixture);
+        renderData(FIXTURES[btn.dataset.fixture]);
       });
     });
 
-    renderFixture("lotto");
+    function applyControlOverrides() {
+      const mode = document.getElementById("selMode").value;
+      const thresh = Math.max(1000, Math.min(500000, Number(document.getElementById("inpThreshold").value) || 25000));
+      if (mode === "LOTTO") {
+        renderData({
+          badge: "LOTTO AUTO-SPINNER",
+          badgeClass: "mop-up",
+          thought: "Spinning 10x Lottery Box • Auto-resetting empty box • Halting if Present Box full",
+          servants: [{ name: "Lotto Automation Engine", np: 100, role: "SELECTED", tag: "Present Box Safety Guard Active" }],
+          enemies: [{ name: "Current Box Remaining", hp: 100, targeted: true, fullCharge: false }],
+          cards: [{ label: "10x Spin", color: "ARTS", meta: "Active Loop", chosen: true }]
+        });
+      } else if (mode === "FP") {
+        renderData({
+          badge: "FP AUTO-SUMMONER",
+          badgeClass: "",
+          thought: "Summoning 10x FP Gacha • Halting automatically when CE/Servant inventory is full",
+          servants: [{ name: "FP Gacha Engine", np: 100, role: "SELECTED", tag: "CE Bomb Prep Mode" }],
+          enemies: [{ name: "Inventory Guard", hp: 500, targeted: true, fullCharge: false }],
+          cards: [{ label: "10x Summon", color: "QUICK", meta: "Active Loop", chosen: true }]
+        });
+      } else {
+        const activeBtn = document.querySelector("[data-fixture][aria-pressed='true']")?.dataset.fixture || "lotto";
+        const base = structuredClone(FIXTURES[activeBtn]);
+        base.thought += ` (Mop-Up <= ${thresh.toLocaleString("en-US")} HP)`;
+        renderData(base);
+      }
+    }
+
+    document.getElementById("selMode").addEventListener("change", applyControlOverrides);
+    document.getElementById("inpThreshold").addEventListener("change", applyControlOverrides);
+
+    // PWA Installation Hook & Service Worker Registration
+    let deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("btnInstallPwa").hidden = false;
+    });
+
+    document.getElementById("btnInstallPwa").addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById("btnInstallPwa").hidden = true;
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    renderData(FIXTURES.lotto);
   </script>
 </body>
 </html>
