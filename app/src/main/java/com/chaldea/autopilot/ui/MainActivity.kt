@@ -1,13 +1,15 @@
 package com.chaldea.autopilot.ui
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -16,24 +18,24 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.chaldea.autopilot.R
+import com.chaldea.autopilot.ai.AutonomousBattleBrain
 import com.chaldea.autopilot.databinding.ActivityMainBinding
-import com.chaldea.autopilot.domain.AppleType
-import com.chaldea.autopilot.domain.AutomationMode
-import com.chaldea.autopilot.domain.AutopilotConfig
-import com.chaldea.autopilot.domain.CarrySlotPreference
+import com.chaldea.autopilot.domain.*
 import com.chaldea.autopilot.service.AutopilotAccessibilityService
 import com.chaldea.autopilot.service.ScreenCaptureService
 import com.google.android.material.snackbar.Snackbar
 
 /**
- * Main setup dashboard to configure permissions, Autonomous AI parameters,
- * Mop-Up thresholds, Primary Carry slot preferences, and launch the Floating HUD.
- * Hardened with Material 3 edge-to-edge insets, Snackbar feedback, inline threshold
- * validation, and tactile scale(0.97) button physics.
+ * Material 3 setup dashboard with single-tap ChipGroup selectors, edge-to-edge insets,
+ * live device readiness status, and an on-device Dry-Run AI Brain Tester.
  */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
+
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* Foreground service still functions cleanly regardless */ }
 
     private val mediaProjectionLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -60,13 +62,21 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         applyEdgeToEdgeInsets()
-        setupSpinners()
         setupListeners()
+        requestNotificationPermissionIfNeeded()
     }
 
     override fun onResume() {
         super.onResume()
         refreshPermissionStatus()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     private fun applyEdgeToEdgeInsets() {
@@ -87,41 +97,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupSpinners() {
-        val modeLabels = AutomationMode.entries.map { it.label }
-        binding.spinnerAutomationMode.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            modeLabels
-        )
-
-        val carryLabels = listOf(
-            "Auto-Detect (Recommended)",
-            "Frontline Slot 1",
-            "Frontline Slot 2",
-            "Frontline Slot 3"
-        )
-        binding.spinnerCarrySlot.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            carryLabels
-        )
-
-        val appleLabels = AppleType.entries.map { it.label }
-        binding.spinnerAppleType.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            appleLabels
-        )
-    }
-
     private fun setupListeners() {
         binding.btnGrantOverlay.attachTactilePress()
         binding.btnGrantAccessibility.attachTactilePress()
+        binding.btnTestLotto.attachTactilePress()
+        binding.btnTestMopUp.attachTactilePress()
+        binding.btnTestBoss.attachTactilePress()
         binding.btnLaunchAutopilot.attachTactilePress()
 
         binding.btnGrantOverlay.setOnClickListener { openOverlaySettings() }
         binding.btnGrantAccessibility.setOnClickListener { openAccessibilitySettings() }
+
+        binding.btnTestLotto.setOnClickListener { runDryRunTest(scenario = 0) }
+        binding.btnTestMopUp.setOnClickListener { runDryRunTest(scenario = 1) }
+        binding.btnTestBoss.setOnClickListener { runDryRunTest(scenario = 2) }
 
         binding.btnLaunchAutopilot.setOnClickListener {
             if (!Settings.canDrawOverlays(this)) {
@@ -148,6 +137,53 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun runDryRunTest(scenario: Int) {
+        if (!saveCurrentConfig()) return
+        val brain = AutonomousBattleBrain()
+        val cfg = ScreenCaptureService.currentConfig
+
+        val snapshot = when (scenario) {
+            0 -> BattleSnapshot(
+                phase = BattlePhase.SKILL_PHASE,
+                currentWave = 1,
+                totalWaves = 3,
+                servants = listOf(
+                    ServantState(0, 0, skills = listOf(SkillState(0, 0, true, SkillCategory.NP_BATTERY, true, 50))),
+                    ServantState(1, 50, hasClassAdvantage = true)
+                ),
+                enemies = listOf(EnemyState(0, true, 65_000L, isTargeted = true))
+            )
+            1 -> BattleSnapshot(
+                phase = BattlePhase.CARD_PHASE,
+                currentWave = 1,
+                totalWaves = 3,
+                servants = listOf(ServantState(0, 100, hasClassAdvantage = true)),
+                enemies = listOf(EnemyState(0, true, 12_500L, isTargeted = true)),
+                faceCards = listOf(
+                    CommandCard(0, 0, CardColor.BUSTER),
+                    CommandCard(1, 0, CardColor.ARTS),
+                    CommandCard(2, 0, CardColor.ARTS),
+                    CommandCard(3, 1, CardColor.ARTS),
+                    CommandCard(4, 1, CardColor.QUICK)
+                ),
+                npCards = listOf(CommandCard(5, 0, CardColor.BUSTER, isNp = true))
+            )
+            else -> BattleSnapshot(
+                phase = BattlePhase.SKILL_PHASE,
+                currentWave = 3,
+                totalWaves = 3,
+                servants = listOf(ServantState(0, 100, hasClassAdvantage = true)),
+                enemies = listOf(
+                    EnemyState(0, true, 22_000L, isTargeted = true),
+                    EnemyState(1, true, 285_000L, isTargeted = false)
+                )
+            )
+        }
+
+        val result = brain.decideForMode(snapshot, cfg)
+        binding.tvDryRunResult.text = "Thought: ${result.thoughtBubble}\nAction: ${result.action}"
+    }
+
     private fun openOverlaySettings() {
         val intent = Intent(
             Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
@@ -169,14 +205,25 @@ class MainActivity : AppCompatActivity() {
         }
         binding.tilMopUpThreshold.error = null
 
-        val modePref = AutomationMode.entries.getOrElse(binding.spinnerAutomationMode.selectedItemPosition) {
-            AutomationMode.BATTLE_AUTOPILOT
+        val modePref = when (binding.cgMode.checkedChipId) {
+            R.id.chipModeLotto -> AutomationMode.LOTTO_SPINNER
+            R.id.chipModeFp -> AutomationMode.FP_SUMMONER
+            else -> AutomationMode.BATTLE_AUTOPILOT
         }
-        val carryPref = CarrySlotPreference.entries.getOrElse(binding.spinnerCarrySlot.selectedItemPosition) {
-            CarrySlotPreference.AUTO_DETECT
+
+        val carryPref = when (binding.cgCarrySlot.checkedChipId) {
+            R.id.chipCarry1 -> CarrySlotPreference.SLOT_1
+            R.id.chipCarry2 -> CarrySlotPreference.SLOT_2
+            R.id.chipCarry3 -> CarrySlotPreference.SLOT_3
+            else -> CarrySlotPreference.AUTO_DETECT
         }
-        val applePref = AppleType.entries.getOrElse(binding.spinnerAppleType.selectedItemPosition) {
-            AppleType.COBALT
+
+        val applePref = when (binding.cgApple.checkedChipId) {
+            R.id.chipAppleGolden -> AppleType.GOLDEN
+            R.id.chipAppleSilver -> AppleType.SILVER
+            R.id.chipAppleBronze -> AppleType.BRONZE
+            R.id.chipAppleNone -> AppleType.NONE
+            else -> AppleType.COBALT
         }
 
         ScreenCaptureService.currentConfig = AutopilotConfig(
@@ -195,12 +242,17 @@ class MainActivity : AppCompatActivity() {
     private fun refreshPermissionStatus() {
         val overlayOk = Settings.canDrawOverlays(this)
         val accOk = AutopilotAccessibilityService.instance != null
-        binding.tvPermissionStatus.text = buildString {
-            append("Overlay HUD: ").append(if (overlayOk) "READY" else "REQUIRED")
-            append("  •  Accessibility: ").append(if (accOk) "READY" else "REQUIRED")
-        }
-        val statusColor = if (overlayOk && accOk) R.color.accent_quick_green else R.color.accent_command_gold
-        binding.tvPermissionStatus.setTextColor(ContextCompat.getColor(this, statusColor))
+
+        binding.tvOverlayBadge.text = if (overlayOk) "READY" else "REQUIRED"
+        binding.tvOverlayBadge.setTextColor(
+            ContextCompat.getColor(this, if (overlayOk) R.color.accent_quick_green else R.color.accent_command_gold)
+        )
+
+        binding.tvAccBadge.text = if (accOk) "READY" else "REQUIRED"
+        binding.tvAccBadge.setTextColor(
+            ContextCompat.getColor(this, if (accOk) R.color.accent_quick_green else R.color.accent_command_gold)
+        )
+
         binding.btnLaunchAutopilot.text = if (ScreenCaptureService.isRunning) {
             "Stop Floating Tactical HUD"
         } else {

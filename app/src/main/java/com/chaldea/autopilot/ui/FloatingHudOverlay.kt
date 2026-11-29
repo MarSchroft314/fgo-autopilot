@@ -16,7 +16,6 @@ import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.Button
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import com.chaldea.autopilot.R
 import kotlin.math.abs
 
@@ -130,8 +129,8 @@ class FloatingHudOverlay(
             }
             tvModeBadge?.text = badgeText
 
-            val bgColor = if (isMopUp) R.color.hud_mop_up_bg else R.color.hud_pill_bg
-            rootView?.setBackgroundColor(ContextCompat.getColor(context, bgColor))
+            val bgRes = if (isMopUp) R.drawable.bg_hud_mopup else R.drawable.bg_hud_pill
+            rootView?.setBackgroundResource(bgRes)
         }
     }
 
