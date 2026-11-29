@@ -218,6 +218,14 @@ class WatchAndLearnEngine(
                     fields.add("\"apple\": \"${a.appleType.name}\"")
                 }
                 is BattleAction.PickBestSupport -> fields.add("\"type\": \"PICK_SUPPORT\"")
+                is BattleAction.SelectSupportSlot -> {
+                    fields.add("\"type\": \"SELECT_SUPPORT\"")
+                    fields.add("\"slot\": ${a.slotIndex}")
+                }
+                is BattleAction.ScrollSupportList -> fields.add("\"type\": \"SCROLL_SUPPORT\"")
+                is BattleAction.RefreshSupportList -> fields.add("\"type\": \"REFRESH_SUPPORT\"")
+                is BattleAction.TapLottoSpin -> fields.add("\"type\": \"LOTTO_SPIN\"")
+                is BattleAction.TapLottoReset -> fields.add("\"type\": \"LOTTO_RESET\"")
                 is BattleAction.Wait -> {
                     fields.add("\"type\": \"WAIT\"")
                     fields.add("\"reason\": \"${escapeJson(a.reason)}\"")
@@ -279,6 +287,11 @@ class WatchAndLearnEngine(
                     BattleAction.RefillApple(apple)
                 }
                 "PICK_SUPPORT" -> BattleAction.PickBestSupport
+                "SELECT_SUPPORT" -> BattleAction.SelectSupportSlot(extractInt(body, "slot") ?: 0)
+                "SCROLL_SUPPORT" -> BattleAction.ScrollSupportList
+                "REFRESH_SUPPORT" -> BattleAction.RefreshSupportList
+                "LOTTO_SPIN" -> BattleAction.TapLottoSpin
+                "LOTTO_RESET" -> BattleAction.TapLottoReset
                 "WAIT" -> BattleAction.Wait(extractString(body, "reason") ?: "Waiting")
                 else -> null
             }

@@ -14,6 +14,8 @@
 | **Boss Focusing (90+/90++)** | Hits default left enemy unless scripted | **Auto-Boss Target Lock**: automatically locks crosshair on the highest-HP enemy |
 | **Command Card Selection** | Fixed color order (e.g., `BAQ`) | **336-Permutation Optimizer**: calculates Slot 3 (`1.4x`), `WEAK` 2x, Crit %, Overcharge & Brave/Arts/Buster chains |
 | **Anti-Bot Tap Safety** | Uniform box randomization | **Gaussian Bell-Curve Jitter** + randomized hold durations & micro-drift strokes |
+| **Friend Support Selection** | Static template matching | **10/10/10 Skill Guard + MLB CE Match + 10.5s Server Cooldown** awareness |
+| **Lotto / FP Auto-Spinner** | Clicks indefinitely on full box | **Smart Lotto & FP Mode** with automatic box reset & Inventory Full safety halt |
 | **Privacy & Safety** | Requires screen capture + accessibility | **Zero `INTERNET` Permission** in Manifest + physical **Volume-Down Kill Switch** |
 | **Transparency** | Minimal icon overlay | **Tactical Thought-Bubble HUD** showing live reasoning (`W2/3 [Mop-Up] 14k HP -> Arts Chain`) |
 
@@ -23,7 +25,9 @@
 
 - **`GameViewport.kt`**: Automatically calibrates FGO's active `16:9` play canvas inside any aspect ratio (`16:9`, `19.5:9`, `20:9`, `21:9`, tablets) for both **NA** and **JP**.
 - **`RoleClassifier.kt`**: Distinguishes Primary Carry vs. Supports and enforces guardrails on dangerous skills (e.g., holding Oberon's Skill 3 or sacrifice skills strictly for the final wave).
-- **`AutonomousBattleBrain.kt`**: Master state machine combining Boss Target Lock, Mop-Up straggler protection, smart NP battery routing, per-turn double-tap guards, and Watch & Learn hybrid execution.
+- **`AutonomousBattleBrain.kt`**: Master state machine combining Boss Target Lock, Mop-Up straggler protection, smart NP battery routing, per-turn double-tap/mid-animation guards, and Watch & Learn hybrid execution.
+- **`SupportScreenNavigator.kt` & `LottoAndGachaBrain.kt`**: Rejects `4/4/4` skill bait supports, validates MLB CEs, obeys FGO's 10.5s Support refresh cooldown, auto-resets cleared Lotto boxes, and halts cleanly when your Present Box is full.
+- **`BattleTextParser.kt`**: Pure-Kotlin OCR text parser for exact Enemy HP, Wave counters (`2/3`), NP `%`, and `10/10/10` support skill verification.
 - **`CommandCardScorer.kt`**: Evaluates all $P(8,3) = 336$ 3-card combinations using FGO's exact Slot 1 lead bonus, Slot 3 (`1.4x`) multiplier, class affinity, crit probability, Overcharge order, and Brave/Color chain bonuses.
 - **`WatchAndLearnEngine.kt`**: Play a complex 90++ Plugsuit quest manually **once**; the engine translates taps into a portable JSON wave profile while retaining autonomous straggler recovery.
 - **`TemplateSnipper.kt` & `BattleScreenAnalyzer.kt`**: Works out-of-the-box with procedural color/bar/quadrant wave recognition, plus a built-in **Screen Snipper** to capture custom UI elements directly from your device.

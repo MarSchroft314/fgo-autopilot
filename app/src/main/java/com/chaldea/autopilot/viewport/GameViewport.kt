@@ -189,6 +189,32 @@ class GameViewport(
     /** Support List Top Recommended Friend Slot */
     val firstSupportSlot: RegionBounds = rect(0.150f, 0.300f, 0.850f, 0.460f)
 
+    /** Visible Friend Support rows 0..2 */
+    fun supportServantSlot(slotIndex: Int): RegionBounds {
+        val y1 = 0.295f + slotIndex * 0.215f
+        return rect(0.140f, y1, 0.880f, y1 + 0.175f)
+    }
+
+    /** Craft Essence thumbnail inside a Friend Support row */
+    fun supportCeRegion(slotIndex: Int): RegionBounds {
+        val y1 = 0.375f + slotIndex * 0.215f
+        return rect(0.145f, y1, 0.250f, y1 + 0.075f)
+    }
+
+    /** MLB golden star badge region at bottom-right of Support CE */
+    fun supportMlbStarRegion(slotIndex: Int): RegionBounds {
+        val y1 = 0.425f + slotIndex * 0.215f
+        return rect(0.220f, y1, 0.252f, y1 + 0.032f)
+    }
+
+    val supportRefreshButton: RegionBounds = rect(0.640f, 0.165f, 0.770f, 0.235f)
+    val supportRefreshConfirmButton: RegionBounds = rect(0.555f, 0.735f, 0.745f, 0.830f)
+
+    /** Lottery Box / FP Gacha 10x spin & reset controls */
+    val lottoSpinButton: RegionBounds = rect(0.180f, 0.560f, 0.425f, 0.730f)
+    val lottoResetButton: RegionBounds = rect(0.750f, 0.275f, 0.935f, 0.365f)
+    val lottoResetConfirmButton: RegionBounds = rect(0.555f, 0.735f, 0.745f, 0.830f)
+
     /** Apple Refill Dialog Option Buttons */
     fun appleOptionButton(appleType: AppleType): RegionBounds = when (appleType) {
         AppleType.GOLDEN -> rect(0.320f, 0.320f, 0.680f, 0.435f)

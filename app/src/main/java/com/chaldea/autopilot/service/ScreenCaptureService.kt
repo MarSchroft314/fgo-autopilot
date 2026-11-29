@@ -192,18 +192,33 @@ class ScreenCaptureService : Service() {
                 }
 
                 val snapshot = analyzer.analyze(frame)
+                val supportCandidates = if (snapshot.phase == BattlePhase.SUPPORT_SELECT_SCREEN) {
+                    analyzer.analyzeSupportCandidates(frame)
+                } else {
+                    emptyList()
+                }
+                val lottoState = if (currentConfig.mode != AutomationMode.BATTLE_AUTOPILOT) {
+                    analyzer.analyzeLottoState(frame)
+                } else {
+                    null
+                }
                 frame.recycle()
 
                 if (snapshot.phase == BattlePhase.SKILL_PHASE || snapshot.phase == BattlePhase.CARD_PHASE) {
                     wasInBattleThisRun = true
                 }
 
-                val decision = brain.decideNextAction(
+                val decision = brain.decideForMode(
                     snapshot = snapshot,
                     config = currentConfig,
-                    learnedProfile = watchAndLearn.activeProfile
+                    learnedProfile = watchAndLearn.activeProfile,
+                    supportCandidates = supportCandidates,
+                    lottoState = lottoState
                 )
-                hudOverlay?.updateStatus(decision.thoughtBubble, decision.isMopUpMode, isPaused = false)
+                val shouldPause = decision.action is BattleAction.Wait &&
+                    decision.action.reason.contains("Full", ignoreCase = true)
+                if (shouldPause) isPaused = true
+                hudOverlay?.updateStatus(decision.thoughtBubble, decision.isMopUpMode, isPaused = shouldPause)
 
                 executeAction(decision.action)
                 delay(420L)
@@ -271,6 +286,24 @@ class ScreenCaptureService : Service() {
                 }
             }
             is BattleAction.PickBestSupport -> acc.tapHumanized(viewport.firstSupportSlot, jitter)
+            is BattleAction.SelectSupportSlot -> acc.tapHumanized(viewport.supportServantSlot(action.slotIndex), jitter)
+            is BattleAction.ScrollSupportList -> {
+                val cx = viewport.gameBounds.centerX
+                val startY = viewport.gameBounds.top + viewport.gameHeight * 0.72f
+                val endY = viewport.gameBounds.top + viewport.gameHeight * 0.32f
+                acc.swipeHumanized(cx, startY, cx, endY)
+            }
+            is BattleAction.RefreshSupportList -> {
+                acc.tapHumanized(viewport.supportRefreshButton, jitter)
+                delay(420L)
+                acc.tapHumanized(viewport.supportRefreshConfirmButton, jitter)
+            }
+            is BattleAction.TapLottoSpin -> acc.tapHumanized(viewport.lottoSpinButton, jitter)
+            is BattleAction.TapLottoReset -> {
+                acc.tapHumanized(viewport.lottoResetButton, jitter)
+                delay(450L)
+                acc.tapHumanized(viewport.lottoResetConfirmButton, jitter)
+            }
             is BattleAction.Wait -> delay(450L)
         }
     }

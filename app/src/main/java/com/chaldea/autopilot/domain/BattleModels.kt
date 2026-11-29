@@ -58,6 +58,26 @@ enum class CarrySlotPreference(val slotIndex: Int?) {
     SLOT_3(2)
 }
 
+enum class AutomationMode(val label: String) {
+    BATTLE_AUTOPILOT("Autonomous Battle AI"),
+    LOTTO_SPINNER("Lotto Box Auto-Spinner"),
+    FP_SUMMONER("FP Gacha Auto-Summoner")
+}
+
+data class SupportCandidate(
+    val slotIndex: Int,
+    val servantSimilarity: Double,
+    val ceSimilarity: Double,
+    val isMlbCe: Boolean,
+    val hasMaxSkills: Boolean
+)
+
+data class LottoScreenState(
+    val canSpinTen: Boolean,
+    val canResetBox: Boolean,
+    val isInventoryFull: Boolean
+)
+
 data class SkillState(
     val servantSlot: Int,          // 0, 1, 2
     val skillIndex: Int,           // 0, 1, 2 (within the Servant)
@@ -134,6 +154,7 @@ data class BattleSnapshot(
  * Configurable parameters for the Autonomous AI Brain.
  */
 data class AutopilotConfig(
+    val mode: AutomationMode = AutomationMode.BATTLE_AUTOPILOT,
     val mopUpHpThreshold: Long = 25_000L,
     val preferArtsNpGainOnMopUp: Boolean = true,
     val autoBossTargetLock: Boolean = true,
@@ -141,6 +162,9 @@ data class AutopilotConfig(
     val allowOverchargeNpChaining: Boolean = true,
     val preferredCarrySlot: CarrySlotPreference = CarrySlotPreference.AUTO_DETECT,
     val preferredApple: AppleType = AppleType.COBALT,
+    val requireMlbSupportCe: Boolean = false,
+    val requireMaxSupportSkills: Boolean = true,
+    val maxSupportScrolls: Int = 3,
     val maxAutoRuns: Int = 50,
     val humanizerJitterRadiusRatio: Float = 0.28f
 )
@@ -160,6 +184,11 @@ sealed class BattleAction {
     data object TapRepeatQuest : BattleAction()
     data class RefillApple(val appleType: AppleType) : BattleAction()
     data object PickBestSupport : BattleAction()
+    data class SelectSupportSlot(val slotIndex: Int) : BattleAction()
+    data object ScrollSupportList : BattleAction()
+    data object RefreshSupportList : BattleAction()
+    data object TapLottoSpin : BattleAction()
+    data object TapLottoReset : BattleAction()
     data class Wait(val reason: String) : BattleAction()
 }
 

@@ -18,6 +18,7 @@ import androidx.core.view.updatePadding
 import com.chaldea.autopilot.R
 import com.chaldea.autopilot.databinding.ActivityMainBinding
 import com.chaldea.autopilot.domain.AppleType
+import com.chaldea.autopilot.domain.AutomationMode
 import com.chaldea.autopilot.domain.AutopilotConfig
 import com.chaldea.autopilot.domain.CarrySlotPreference
 import com.chaldea.autopilot.service.AutopilotAccessibilityService
@@ -87,6 +88,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupSpinners() {
+        val modeLabels = AutomationMode.entries.map { it.label }
+        binding.spinnerAutomationMode.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            modeLabels
+        )
+
         val carryLabels = listOf(
             "Auto-Detect (Recommended)",
             "Frontline Slot 1",
@@ -161,6 +169,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.tilMopUpThreshold.error = null
 
+        val modePref = AutomationMode.entries.getOrElse(binding.spinnerAutomationMode.selectedItemPosition) {
+            AutomationMode.BATTLE_AUTOPILOT
+        }
         val carryPref = CarrySlotPreference.entries.getOrElse(binding.spinnerCarrySlot.selectedItemPosition) {
             CarrySlotPreference.AUTO_DETECT
         }
@@ -169,11 +180,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         ScreenCaptureService.currentConfig = AutopilotConfig(
+            mode = modePref,
             mopUpHpThreshold = parsed,
             autoBossTargetLock = binding.cbBossTargetLock.isChecked,
             holdDangerSkillsUntilFinalWave = binding.cbDangerGuardrail.isChecked,
             preferredCarrySlot = carryPref,
-            preferredApple = applePref
+            preferredApple = applePref,
+            requireMlbSupportCe = binding.cbRequireMlbCe.isChecked,
+            requireMaxSupportSkills = binding.cbRequireMaxSupportSkills.isChecked
         )
         return true
     }

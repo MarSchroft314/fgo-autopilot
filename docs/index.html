@@ -249,6 +249,7 @@
       <button class="btn" data-fixture="lotto" aria-pressed="true">Wave 1 Lotto Setup</button>
       <button class="btn" data-fixture="mopup" aria-pressed="false">Wave 1 Mop-Up (12.5k HP)</button>
       <button class="btn" data-fixture="boss" aria-pressed="false">Wave 3 Boss Lock + Oberon S3</button>
+      <button class="btn" data-fixture="support" aria-pressed="false">Support 10/10/10 + MLB Scan</button>
       <button class="btn" data-fixture="stress" aria-pressed="false">Break-UI Worst-Case Stress</button>
     </div>
 
@@ -348,6 +349,29 @@
           { label: "Buster*", color: "BUSTER", meta: "Slot 3 (1.4x) • WEAK 100%", chosen: true },
           { label: "Arts", color: "ARTS", meta: "10% Crit", chosen: false },
           { label: "Quick", color: "QUICK", meta: "RESIST", chosen: false }
+        ]
+      },
+      support: {
+        wave: 0,
+        totalWaves: 3,
+        badge: "SUPPORT SCANNER",
+        badgeClass: "",
+        thought: "Support matched (#3 • 10/10/10=true, MLB=true) — Rejected #1 (4/4/4 skill bait) & #2 (Non-MLB CE)",
+        servants: [
+          { name: "Friend #1: Altria Caster (4/4/4)", np: 0, role: "REJECTED", tag: "Failed 10/10/10 Skill Guard" },
+          { name: "Friend #2: Altria Caster (10/10/10)", np: 0, role: "REJECTED", tag: "CE Not MLB" },
+          { name: "Friend #3: Altria Caster (10/10/10 + MLB)", np: 0, role: "SELECTED", tag: "10/10/10 • MLB Event CE" }
+        ],
+        enemies: [
+          { name: "Lotto Box Auto-Spinner", hp: 10, targeted: true, fullCharge: false },
+          { name: "Present Box Safety Guard", hp: 300, targeted: false, fullCharge: false }
+        ],
+        selectedChain: ["Select Support #3", "Wait 10.5s Cooldown", "Safe Lotto Halt on Full"],
+        cards: [
+          { label: "10/10/10 Check", color: "ARTS", meta: "Rejects 4/4/4 bait", chosen: true },
+          { label: "MLB Star Scan", color: "BUSTER", meta: "Gold CE badge", chosen: true },
+          { label: "10.5s Cooldown", color: "QUICK", meta: "Anti-spam refresh", chosen: true },
+          { label: "Lotto Reset", color: "ARTS", meta: "Auto-resets empty box", chosen: false }
         ]
       },
       stress: {

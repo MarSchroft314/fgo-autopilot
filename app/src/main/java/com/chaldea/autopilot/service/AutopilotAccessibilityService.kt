@@ -68,4 +68,25 @@ class AutopilotAccessibilityService : AccessibilityService() {
 
         dispatchGesture(gesture, null, null)
     }
+
+    /**
+     * Dispatches a smooth human-like swipe gesture (used for Support List scrolling).
+     */
+    suspend fun swipeHumanized(
+        startX: Float,
+        startY: Float,
+        endX: Float,
+        endY: Float,
+        durationMs: Long = 320L
+    ) {
+        delay(kotlin.random.Random.nextLong(160L, 280L))
+        val jitterX = (kotlin.random.Random.nextFloat() - 0.5f) * 16f
+        val path = Path().apply {
+            moveTo(startX + jitterX, startY)
+            lineTo(endX + jitterX * 0.5f, endY)
+        }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, durationMs)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        dispatchGesture(gesture, null, null)
+    }
 }

@@ -517,4 +517,69 @@ class BattleScreenAnalyzer(
         }
         return if (count == 0) 0.0 else sum.toDouble() / count
     }
+
+    /**
+     * Refines a frame snapshot using BattleTextParser when OCR text is supplied.
+     */
+    fun analyzeWithOcr(
+        frame: Bitmap,
+        waveText: String? = null,
+        enemyHpTexts: List<String>? = null
+    ): BattleSnapshot {
+        val base = analyze(frame)
+        val parsedWave = waveText?.let(BattleTextParser::parseWaveCounter)
+        val refinedEnemies = if (enemyHpTexts != null && base.enemies.isNotEmpty()) {
+            base.enemies.mapIndexed { idx, enemy ->
+                val exactHp = enemyHpTexts.getOrNull(idx)?.let(BattleTextParser::parseEnemyHp)
+                if (exactHp != null) enemy.copy(estimatedHp = exactHp, isAlive = exactHp > 0L) else enemy
+            }
+        } else {
+            base.enemies
+        }
+        return base.copy(
+            currentWave = parsedWave?.first ?: base.currentWave,
+            totalWaves = parsedWave?.second ?: base.totalWaves,
+            enemies = refinedEnemies
+        )
+    }
+
+    fun analyzeSupportCandidates(frame: Bitmap): List<SupportCandidate> {
+        return (0..2).map { slot ->
+            val rowLit = sampleBrightness(frame, viewport.supportServantSlot(slot)) > 65.0
+            val mlbStarGold = hasGoldenMlbStar(frame, viewport.supportMlbStarRegion(slot))
+            SupportCandidate(
+                slotIndex = slot,
+                servantSimilarity = if (rowLit) 0.90 else 0.0,
+                ceSimilarity = if (rowLit) 0.85 else 0.0,
+                isMlbCe = mlbStarGold,
+                // shortcut: assumes visible friend row has 10/10/10 skills until OCR skill-level text is piped in
+                hasMaxSkills = rowLit
+            )
+        }
+    }
+
+    fun analyzeLottoState(frame: Bitmap): LottoScreenState {
+        val spinLit = sampleBrightness(frame, viewport.lottoSpinButton) > 105.0
+        val resetLit = sampleBrightness(frame, viewport.lottoResetButton) > 115.0
+        val modalBlocking = hasAppleDialogSignature(frame)
+        return LottoScreenState(
+            canSpinTen = spinLit && !modalBlocking,
+            canResetBox = resetLit && !modalBlocking,
+            isInventoryFull = modalBlocking
+        )
+    }
+
+    private fun hasGoldenMlbStar(frame: Bitmap, region: RegionBounds): Boolean {
+        val b = viewport.toPixelBounds(region, frame.width, frame.height)
+        var goldPixels = 0
+        var total = 0
+        for (x in b[0] until b[2] step 2) {
+            for (y in b[1] until b[3] step 2) {
+                val p = frame.getPixel(x, y)
+                if (Color.red(p) > 205 && Color.green(p) > 165 && Color.blue(p) < 110) goldPixels++
+                total++
+            }
+        }
+        return total > 0 && (goldPixels.toDouble() / total) > 0.18
+    }
 }

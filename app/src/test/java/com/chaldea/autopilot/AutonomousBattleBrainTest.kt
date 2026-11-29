@@ -1,11 +1,14 @@
 package com.chaldea.autopilot
 
 import com.chaldea.autopilot.ai.AutonomousBattleBrain
+import com.chaldea.autopilot.ai.LottoAndGachaBrain
 import com.chaldea.autopilot.ai.RoleClassifier
+import com.chaldea.autopilot.ai.SupportScreenNavigator
 import com.chaldea.autopilot.ai.WatchAndLearnEngine
 import com.chaldea.autopilot.domain.*
 import com.chaldea.autopilot.service.HumanGestureDispatcher
 import com.chaldea.autopilot.viewport.GameViewport
+import com.chaldea.autopilot.vision.BattleTextParser
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.random.Random
@@ -315,5 +318,91 @@ class AutonomousBattleBrainTest {
         }
 
         assertTrue("Expected highly varied tap coordinates, got ${distinctPoints.size}", distinctPoints.size > 200)
+    }
+
+    @Test
+    fun `test BattleTextParser parses exact HP, Wave, NP percent, and 10-10-10 skills`() {
+        assertEquals(285_410L, BattleTextParser.parseEnemyHp("285,410"))
+        assertEquals(1_042_500L, BattleTextParser.parseEnemyHp("HP 1,042,500"))
+        assertEquals(14_200L, BattleTextParser.parseEnemyHp("14 200"))
+        assertNull(BattleTextParser.parseEnemyHp("N/A"))
+
+        assertEquals(2 to 3, BattleTextParser.parseWaveCounter("WAVE 2/3"))
+        assertEquals(3 to 3, BattleTextParser.parseWaveCounter("3 / 3"))
+        assertNull(BattleTextParser.parseWaveCounter("4/3"))
+
+        assertEquals(100, BattleTextParser.parseNpPercent("100%"))
+        assertEquals(205, BattleTextParser.parseNpPercent("205 %"))
+        assertEquals(99, BattleTextParser.parseNpPercent("99"))
+
+        assertTrue(BattleTextParser.isMaxSkillLevels("10/10/10"))
+        assertTrue(BattleTextParser.isMaxSkillLevels("10 10 10"))
+        assertFalse(BattleTextParser.isMaxSkillLevels("10/4/10"))
+        assertFalse(BattleTextParser.isMaxSkillLevels("10/10"))
+    }
+
+    @Test
+    fun `test SupportScreenNavigator rejects 4-4-4 skill bait support and selects 10-10-10 MLB support`() {
+        val nav = SupportScreenNavigator()
+        val config = AutopilotConfig(requireMaxSupportSkills = true, requireMlbSupportCe = true)
+
+        val candidates = listOf(
+            // Bait support: 99% match but 4/4/4 skills (hasMaxSkills = false)
+            SupportCandidate(slotIndex = 0, servantSimilarity = 0.99, ceSimilarity = 0.98, isMlbCe = true, hasMaxSkills = false),
+            // Non-MLB CE support: 10/10/10 skills but CE not MLB
+            SupportCandidate(slotIndex = 1, servantSimilarity = 0.95, ceSimilarity = 0.90, isMlbCe = false, hasMaxSkills = true),
+            // Valid support: 10/10/10 skills + MLB CE
+            SupportCandidate(slotIndex = 2, servantSimilarity = 0.91, ceSimilarity = 0.88, isMlbCe = true, hasMaxSkills = true)
+        )
+
+        val decision = nav.decideSupportAction(candidates, config, nowMs = 20_000L)
+        assertEquals(BattleAction.SelectSupportSlot(2), decision.action)
+    }
+
+    @Test
+    fun `test SupportScreenNavigator scrolls then respects 10_5s FGO server refresh cooldown`() {
+        val nav = SupportScreenNavigator()
+        val config = AutopilotConfig(maxSupportScrolls = 2, requireMaxSupportSkills = true)
+        val noMatch = listOf(
+            SupportCandidate(slotIndex = 0, servantSimilarity = 0.40, ceSimilarity = 0.30, isMlbCe = false, hasMaxSkills = false)
+        )
+
+        // Scrolls up to maxSupportScrolls (2)
+        assertEquals(BattleAction.ScrollSupportList, nav.decideSupportAction(noMatch, config, nowMs = 1_000L).action)
+        assertEquals(BattleAction.ScrollSupportList, nav.decideSupportAction(noMatch, config, nowMs = 2_000L).action)
+
+        // Next attempt triggers initial Refresh
+        assertEquals(BattleAction.RefreshSupportList, nav.decideSupportAction(noMatch, config, nowMs = 5_000L).action)
+
+        // Exhaust scrolls again within 10.5s cooldown -> must Wait instead of spamming Refresh
+        assertEquals(BattleAction.ScrollSupportList, nav.decideSupportAction(noMatch, config, nowMs = 6_000L).action)
+        assertEquals(BattleAction.ScrollSupportList, nav.decideSupportAction(noMatch, config, nowMs = 7_000L).action)
+        val cooldownWait = nav.decideSupportAction(noMatch, config, nowMs = 9_000L)
+        assertTrue(cooldownWait.action is BattleAction.Wait)
+
+        // Once 10.5s elapsed (5_000 + 10_500 = 15_500), Refresh is permitted again
+        assertEquals(BattleAction.RefreshSupportList, nav.decideSupportAction(noMatch, config, nowMs = 15_600L).action)
+    }
+
+    @Test
+    fun `test LottoAndGachaBrain resets empty box and halts when inventory is full`() {
+        val spinDecision = LottoAndGachaBrain.decideLottoAction(
+            LottoScreenState(canSpinTen = true, canResetBox = false, isInventoryFull = false),
+            AutomationMode.LOTTO_SPINNER
+        )
+        assertEquals(BattleAction.TapLottoSpin, spinDecision.action)
+
+        val resetDecision = LottoAndGachaBrain.decideLottoAction(
+            LottoScreenState(canSpinTen = false, canResetBox = true, isInventoryFull = false),
+            AutomationMode.LOTTO_SPINNER
+        )
+        assertEquals(BattleAction.TapLottoReset, resetDecision.action)
+
+        val fullDecision = LottoAndGachaBrain.decideLottoAction(
+            LottoScreenState(canSpinTen = true, canResetBox = false, isInventoryFull = true),
+            AutomationMode.LOTTO_SPINNER
+        )
+        assertTrue(fullDecision.action is BattleAction.Wait)
+        assertTrue(fullDecision.thoughtBubble.contains("Full", ignoreCase = true))
     }
 }

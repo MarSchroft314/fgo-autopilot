@@ -120,6 +120,22 @@
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
+                <TextView
+                    android:id="@+id/lblAutomationMode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:labelFor="@id/spinnerAutomationMode"
+                    android:text="Automation Mode"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+
+                <Spinner
+                    android:id="@+id/spinnerAutomationMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:minHeight="48dp" />
+
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/cbBossTargetLock"
                     android:layout_width="match_parent"
@@ -138,6 +154,26 @@
                     android:checked="true"
                     android:minHeight="48dp"
                     android:text="Hold Danger Skills (Oberon S3) Until Final Wave"
+                    android:textColor="@color/text_primary" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/cbRequireMaxSupportSkills"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:checked="true"
+                    android:minHeight="48dp"
+                    android:text="Require 10/10/10 Friend Support Skills"
+                    android:textColor="@color/text_primary" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/cbRequireMlbCe"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:checked="false"
+                    android:minHeight="48dp"
+                    android:text="Require MLB Support Craft Essence"
                     android:textColor="@color/text_primary" />
 
                 <com.google.android.material.textfield.TextInputLayout

@@ -21,6 +21,7 @@ class AutonomousBattleBrain {
     private val castSkillsInCurrentTurn = mutableSetOf<Int>()
     private var pendingNpGainThisTurn: Int = 0
     private var trackedWaveTurn: Pair<Int, Int> = -1 to -1
+    val supportNavigator = SupportScreenNavigator()
 
     fun resetForNewQuest() {
         lastWaveLockAttempted = -1
@@ -28,6 +29,25 @@ class AutonomousBattleBrain {
         castSkillsInCurrentTurn.clear()
         pendingNpGainThisTurn = 0
         trackedWaveTurn = -1 to -1
+        supportNavigator.reset()
+    }
+
+    fun decideForMode(
+        snapshot: BattleSnapshot,
+        config: AutopilotConfig = AutopilotConfig(),
+        learnedProfile: LearnedWaveProfile? = null,
+        supportCandidates: List<SupportCandidate> = emptyList(),
+        lottoState: LottoScreenState? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): DecisionResult {
+        if (config.mode != AutomationMode.BATTLE_AUTOPILOT && lottoState != null) {
+            return LottoAndGachaBrain.decideLottoAction(lottoState, config.mode)
+        }
+        if (snapshot.phase == BattlePhase.SUPPORT_SELECT_SCREEN && supportCandidates.isNotEmpty()) {
+            resetForNewQuest()
+            return supportNavigator.decideSupportAction(supportCandidates, config, nowMs)
+        }
+        return decideNextAction(snapshot, config, learnedProfile)
     }
 
     fun decideNextAction(
