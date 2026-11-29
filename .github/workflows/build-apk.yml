@@ -55,15 +55,11 @@ jobs:
           name: FGO-Autopilot-APK
           path: FGO-Autopilot.apk
 
-      - name: Publish APK to GitHub Release v1.3.0
+      - name: Publish APK to GitHub Release v1.3.1
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.3.0
-          name: FGO Autopilot v1.3.0 (Play-Protect Compliant)
+          tag_name: v1.3.1
+          name: FGO Autopilot v1.3.1 (HUD & Android 14/15 Fix)
           body: |
-            Play-Protect-compliant Release APK (`v1.3.0`) for **FGO Autopilot** + Live PWA at https://marschroft314.github.io/fgo-autopilot/.
-            - Removed `BIND_ACCESSIBILITY_SERVICE` (zero Enhanced Fraud Protection trigger permissions)
-            - Zero `INTERNET` permission (100% offline)
-            - Pass-Through Tactical Target Reticle Overlay + Shell/ADB Auto-Tap Engine
-            - Raster PNG mipmap icons (`mdpi`–`xxxhdpi`) + V1/V2/V3 Release Signing
+            Fixes Android 14/15 (`API 34+`) `MediaProjection.registerCallback` crash so the Floating Tactical HUD and Pass-Through Target Reticle appear immediately after starting screen share.
           files: FGO-Autopilot.apk

@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
@@ -15,7 +16,9 @@ import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
@@ -57,6 +60,7 @@ class ScreenCaptureService : Service() {
     private var loopJob: Job? = null
 
     private var mediaProjection: MediaProjection? = null
+    private var projectionCallback: MediaProjection.Callback? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
 
@@ -92,7 +96,17 @@ class ScreenCaptureService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                startForeground(NOTIF_ID, buildNotification())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(
+                        NOTIF_ID,
+                        buildNotification(),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+                    )
+                } else {
+                    startForeground(NOTIF_ID, buildNotification())
+                }
+                // Always display the Floating Tactical HUD immediately before starting projection
+                showHud()
                 val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED)
                 val resultData: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
@@ -101,10 +115,13 @@ class ScreenCaptureService : Service() {
                     intent.getParcelableExtra(EXTRA_RESULT_DATA)
                 }
                 if (resultCode == Activity.RESULT_OK && resultData != null) {
-                    setupProjection(resultCode, resultData)
-                    showHud()
-                    isRunning = true
-                    startAutomationLoop()
+                    try {
+                        setupProjection(resultCode, resultData)
+                        isRunning = true
+                        startAutomationLoop()
+                    } catch (t: Throwable) {
+                        hudOverlay?.updateStatus("Capture error: ${t.message ?: "Retry"}", false, isPaused = true)
+                    }
                 }
             }
         }
@@ -121,12 +138,24 @@ class ScreenCaptureService : Service() {
 
     private fun setupProjection(resultCode: Int, data: Intent) {
         val mgr = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        mediaProjection = mgr.getMediaProjection(resultCode, data)
+        val projection = mgr.getMediaProjection(resultCode, data)
+        mediaProjection = projection
+
+        // Android 14+ (API 34) throws IllegalStateException on createVirtualDisplay unless a callback is registered first
+        val cb = object : MediaProjection.Callback() {
+            override fun onStop() {
+                isPaused = true
+                reticleOverlay?.clear()
+                hudOverlay?.updateStatus("Screen capture stopped", isMopUp = false, isPaused = true)
+            }
+        }
+        projectionCallback = cb
+        projection?.registerCallback(cb, Handler(Looper.getMainLooper()))
 
         val w = maxOf(viewport.screenWidthPx, viewport.screenHeightPx)
         val h = minOf(viewport.screenWidthPx, viewport.screenHeightPx)
         imageReader = ImageReader.newInstance(w, h, PixelFormat.RGBA_8888, 2)
-        virtualDisplay = mediaProjection?.createVirtualDisplay(
+        virtualDisplay = projection?.createVirtualDisplay(
             "FgoAutopilotDisplay",
             w, h, resources.displayMetrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
@@ -176,54 +205,61 @@ class ScreenCaptureService : Service() {
         loopJob?.cancel()
         loopJob = serviceScope.launch {
             while (isActive) {
-                if (isPaused) {
-                    delay(400L)
-                    continue
-                }
-                if (completedRuns >= currentConfig.maxAutoRuns) {
-                    isPaused = true
-                    hudOverlay?.updateStatus("Target runs ($completedRuns) complete!", isMopUp = false, isPaused = true)
-                    delay(1000L)
-                    continue
-                }
+                try {
+                    if (isPaused) {
+                        delay(400L)
+                        continue
+                    }
+                    if (completedRuns >= currentConfig.maxAutoRuns) {
+                        isPaused = true
+                        hudOverlay?.updateStatus("Target runs ($completedRuns) complete!", isMopUp = false, isPaused = true)
+                        delay(1000L)
+                        continue
+                    }
 
-                val frame = acquireLatestBitmap()
-                if (frame == null) {
-                    delay(350L)
-                    continue
-                }
+                    val frame = acquireLatestBitmap()
+                    if (frame == null) {
+                        delay(350L)
+                        continue
+                    }
 
-                val snapshot = analyzer.analyze(frame)
-                val supportCandidates = if (snapshot.phase == BattlePhase.SUPPORT_SELECT_SCREEN) {
-                    analyzer.analyzeSupportCandidates(frame)
-                } else {
-                    emptyList()
-                }
-                val lottoState = if (currentConfig.mode != AutomationMode.BATTLE_AUTOPILOT) {
-                    analyzer.analyzeLottoState(frame)
-                } else {
-                    null
-                }
-                frame.recycle()
+                    val snapshot = analyzer.analyze(frame)
+                    val supportCandidates = if (snapshot.phase == BattlePhase.SUPPORT_SELECT_SCREEN) {
+                        analyzer.analyzeSupportCandidates(frame)
+                    } else {
+                        emptyList()
+                    }
+                    val lottoState = if (currentConfig.mode != AutomationMode.BATTLE_AUTOPILOT) {
+                        analyzer.analyzeLottoState(frame)
+                    } else {
+                        null
+                    }
+                    frame.recycle()
 
-                if (snapshot.phase == BattlePhase.SKILL_PHASE || snapshot.phase == BattlePhase.CARD_PHASE) {
-                    wasInBattleThisRun = true
+                    if (snapshot.phase == BattlePhase.SKILL_PHASE || snapshot.phase == BattlePhase.CARD_PHASE) {
+                        wasInBattleThisRun = true
+                    }
+
+                    val decision = brain.decideForMode(
+                        snapshot = snapshot,
+                        config = currentConfig,
+                        learnedProfile = watchAndLearn.activeProfile,
+                        supportCandidates = supportCandidates,
+                        lottoState = lottoState
+                    )
+                    val shouldPause = decision.action is BattleAction.Wait &&
+                        decision.action.reason.contains("Full", ignoreCase = true)
+                    if (shouldPause) isPaused = true
+                    hudOverlay?.updateStatus(decision.thoughtBubble, decision.isMopUpMode, isPaused = shouldPause)
+
+                    executeAction(decision.action)
+                    delay(420L)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    hudOverlay?.updateStatus("Vision retry: ${t.message ?: "frame skipped"}", false, isPaused = isPaused)
+                    delay(500L)
                 }
-
-                val decision = brain.decideForMode(
-                    snapshot = snapshot,
-                    config = currentConfig,
-                    learnedProfile = watchAndLearn.activeProfile,
-                    supportCandidates = supportCandidates,
-                    lottoState = lottoState
-                )
-                val shouldPause = decision.action is BattleAction.Wait &&
-                    decision.action.reason.contains("Full", ignoreCase = true)
-                if (shouldPause) isPaused = true
-                hudOverlay?.updateStatus(decision.thoughtBubble, decision.isMopUpMode, isPaused = shouldPause)
-
-                executeAction(decision.action)
-                delay(420L)
             }
         }
     }
@@ -389,6 +425,7 @@ class ScreenCaptureService : Service() {
         reticleOverlay?.dismiss()
         virtualDisplay?.release()
         imageReader?.close()
+        projectionCallback?.let { mediaProjection?.unregisterCallback(it) }
         mediaProjection?.stop()
     }
 }

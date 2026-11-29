@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.util.DisplayMetrics
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -47,17 +48,19 @@ class FloatingHudOverlay(
         mainHandler.post {
             if (rootView != null) return@post
 
-            val view = LayoutInflater.from(context).inflate(R.layout.overlay_floating_hud, null)
+            val themedContext = ContextThemeWrapper(context, R.style.Theme_FgoAutopilot)
+            val view = LayoutInflater.from(themedContext).inflate(R.layout.overlay_floating_hud, null)
             val layoutParams = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                x = 40
-                y = 40
+                x = 32
+                y = 120
             }
 
             tvModeBadge = view.findViewById(R.id.tvModeBadge)

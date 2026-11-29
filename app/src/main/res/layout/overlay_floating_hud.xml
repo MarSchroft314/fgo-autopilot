@@ -51,7 +51,7 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- Every HUD action respects Android 48dp minimum touch target + 8dp spacing -->
+    <!-- Every HUD action uses explicit self-contained background + 48dp minimum touch target + 8dp spacing -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -60,13 +60,14 @@
 
         <Button
             android:id="@+id/btnHudPlayPause"
-            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_status_chip"
             android:contentDescription="@string/cd_hud_play_pause"
-            android:minWidth="56dp"
+            android:minWidth="58dp"
             android:minHeight="48dp"
+            android:paddingHorizontal="10dp"
             android:text="PLAY"
             android:textColor="@color/accent_quick_green"
             android:textSize="12sp"
@@ -74,13 +75,14 @@
 
         <Button
             android:id="@+id/btnHudWatchLearn"
-            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_status_chip"
             android:contentDescription="@string/cd_hud_watch"
-            android:minWidth="60dp"
+            android:minWidth="64dp"
             android:minHeight="48dp"
+            android:paddingHorizontal="10dp"
             android:text="WATCH"
             android:textColor="@color/accent_command_gold"
             android:textSize="12sp"
@@ -88,13 +90,14 @@
 
         <Button
             android:id="@+id/btnHudSnip"
-            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
             android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_status_chip"
             android:contentDescription="@string/cd_hud_snip"
-            android:minWidth="52dp"
+            android:minWidth="54dp"
             android:minHeight="48dp"
+            android:paddingHorizontal="10dp"
             android:text="SNIP"
             android:textColor="@color/accent_saint_cyan"
             android:textSize="12sp"
@@ -102,12 +105,13 @@
 
         <Button
             android:id="@+id/btnHudStop"
-            style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="48dp"
+            android:background="@drawable/bg_status_chip"
             android:contentDescription="@string/cd_hud_stop"
-            android:minWidth="52dp"
+            android:minWidth="54dp"
             android:minHeight="48dp"
+            android:paddingHorizontal="10dp"
             android:text="STOP"
             android:textColor="@color/accent_buster_red"
             android:textSize="12sp"
