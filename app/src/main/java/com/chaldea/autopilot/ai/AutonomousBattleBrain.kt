@@ -19,12 +19,14 @@ class AutonomousBattleBrain {
     private var lastWaveLockAttempted: Int = -1
     private val executedLearnedIndices = mutableSetOf<Int>()
     private val castSkillsInCurrentTurn = mutableSetOf<Int>()
+    private var pendingNpGainThisTurn: Int = 0
     private var trackedWaveTurn: Pair<Int, Int> = -1 to -1
 
     fun resetForNewQuest() {
         lastWaveLockAttempted = -1
         executedLearnedIndices.clear()
         castSkillsInCurrentTurn.clear()
+        pendingNpGainThisTurn = 0
         trackedWaveTurn = -1 to -1
     }
 
@@ -36,6 +38,7 @@ class AutonomousBattleBrain {
         val currentWaveTurn = snapshot.currentWave to snapshot.turnNumber
         if (currentWaveTurn != trackedWaveTurn) {
             castSkillsInCurrentTurn.clear()
+            pendingNpGainThisTurn = 0
             trackedWaveTurn = currentWaveTurn
         }
 
@@ -70,6 +73,7 @@ class AutonomousBattleBrain {
             BattlePhase.SKILL_PHASE -> decideSkillPhase(snapshot, config, learnedProfile)
             BattlePhase.CARD_PHASE -> {
                 castSkillsInCurrentTurn.clear()
+                pendingNpGainThisTurn = 0
                 decideCardPhase(snapshot, config)
             }
         }
@@ -143,6 +147,7 @@ class AutonomousBattleBrain {
 
         val carry = snapshot.servants.firstOrNull { roles[it.slotIndex] == ServantRole.PRIMARY_CARRY }
             ?: snapshot.servants.firstOrNull()
+        val effectiveCarryNp = (carry?.npGaugePercent ?: 0) + pendingNpGainThisTurn
 
         // 4. Survival Guard: If an enemy has full NP charge diamonds, cast Evade/Invincibility
         if (snapshot.anyEnemyHasFullCharge) {
@@ -157,21 +162,22 @@ class AutonomousBattleBrain {
             }
         }
 
-        // 5. Smart NP Battery Routing: Only charge if Primary Carry is below 100% NP
-        if (carry != null && carry.npGaugePercent < 100) {
-            val batterySkill = findBestBatteryForCarry(snapshot, carry, config)
+        // 5. Smart NP Battery Routing: Account for pending mid-animation batteries so second battery is not wasted
+        if (carry != null && effectiveCarryNp < 100) {
+            val batterySkill = findBestBatteryForCarry(snapshot, carry, effectiveCarryNp, config)
             if (batterySkill != null) {
                 castSkillsInCurrentTurn.add(batterySkill.globalIndex)
+                pendingNpGainThisTurn += batterySkill.estimatedBatteryPercent
                 val target = if (batterySkill.isTargeted) carry.slotIndex else null
                 return DecisionResult(
                     BattleAction.UseServantSkill(batterySkill.servantSlot, batterySkill.skillIndex, target),
-                    "W${snapshot.currentWave}/${snapshot.totalWaves} | Carry NP ${carry.npGaugePercent}% -> Casting +${batterySkill.estimatedBatteryPercent}% Battery"
+                    "W${snapshot.currentWave}/${snapshot.totalWaves} | Carry NP $effectiveCarryNp% -> Casting +${batterySkill.estimatedBatteryPercent}% Battery"
                 )
             }
         }
 
         // 6. Offensive Buffs: Pop Offensive buffs when Carry is ready to fire NP (or on Final Wave)
-        val shouldUnleashOffense = (carry?.canFireNp == true) || isFinalWave
+        val shouldUnleashOffense = (effectiveCarryNp >= 100 && carry?.isStunnedOrDisabled != true) || isFinalWave
         if (shouldUnleashOffense) {
             val offensiveSkill = findAvailableSkill(snapshot, SkillCategory.OFFENSIVE_BUFF, config)
             if (offensiveSkill != null) {
@@ -271,6 +277,7 @@ class AutonomousBattleBrain {
     private fun findBestBatteryForCarry(
         snapshot: BattleSnapshot,
         carry: ServantState,
+        effectiveCarryNp: Int,
         config: AutopilotConfig
     ): SkillState? {
         val allBatteries = snapshot.servants.flatMap { it.skills }.filter { skill ->
@@ -281,7 +288,7 @@ class AutonomousBattleBrain {
         }
         if (allBatteries.isEmpty()) return null
 
-        val deficit = 100 - carry.npGaugePercent
+        val deficit = 100 - effectiveCarryNp
         return allBatteries.minByOrNull { skill ->
             val overshoot = kotlin.math.abs(skill.estimatedBatteryPercent - deficit)
             val selfPenalty = if (skill.servantSlot == carry.slotIndex) 0 else 5

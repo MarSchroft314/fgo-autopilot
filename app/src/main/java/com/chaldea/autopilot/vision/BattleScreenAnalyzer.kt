@@ -160,6 +160,7 @@ class BattleScreenAnalyzer(
         val hpRegion = viewport.enemyHpRegion(slot)
         val hpFillRatio = measureGreenHpBarRatio(frame, hpRegion)
         val alive = hpFillRatio > 0.02
+        // shortcut: green bar fill assumes 120k full bar, upgrade to on-device digit OCR when high-HP 90++ accuracy is needed
         val estimatedHp = if (alive) (hpFillRatio * 120_000.0).toLong().coerceAtLeast(1_500L) else 0L
         val chargeFull = hasFullRedChargeDiamond(frame, viewport.enemyChargeRegion(slot))
         val targeted = hasWhiteTargetReticle(frame, viewport.enemyTarget(slot))
@@ -238,7 +239,7 @@ class BattleScreenAnalyzer(
     }
 
     private fun estimateWaveNumber(frame: Bitmap): Int {
-        // Isolate the numerator digit (left ~40% of the "1/3" wave counter box) and classify 7-segment quadrants
+        // shortcut: 7-segment quadrant density assumes standard 1..3 wave text, upgrade to digit OCR for 4+ wave quests
         val b = viewport.toPixelBounds(viewport.waveCounterRegion, frame.width, frame.height)
         val xStart = b[0]
         val xEnd = b[0] + ((b[2] - b[0]) * 0.42f).toInt().coerceAtLeast(4)
@@ -307,6 +308,7 @@ class BattleScreenAnalyzer(
     }
 
     private fun classifySkillIconByColor(frame: Bitmap, region: RegionBounds): SkillCategory {
+        // shortcut: RGB bucket heuristic infers skill type by icon hue, upgrade to snipped template matching for unique icons like Oberon S3
         val b = viewport.toPixelBounds(region, frame.width, frame.height)
         var goldYellow = 0
         var redWarm = 0

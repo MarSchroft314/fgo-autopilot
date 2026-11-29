@@ -69,10 +69,10 @@ class FloatingHudOverlay(
             val btnSnip = view.findViewById<Button>(R.id.btnHudSnip)
             val btnStop = view.findViewById<Button>(R.id.btnHudStop)
 
-            attachTactileFeedback(btnPlayPause, onTogglePlayPause)
-            attachTactileFeedback(btnWatch, onToggleWatchLearn)
-            attachTactileFeedback(btnSnip, onSnipAttackTemplate)
-            attachTactileFeedback(btnStop, onStopService)
+            btnPlayPause?.attachTactilePress(onTogglePlayPause)
+            btnWatch?.attachTactilePress(onToggleWatchLearn)
+            btnSnip?.attachTactilePress(onSnipAttackTemplate)
+            btnStop?.attachTactilePress(onStopService)
 
             var initialX = 0
             var initialY = 0
@@ -118,32 +118,6 @@ class FloatingHudOverlay(
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun attachTactileFeedback(button: Button?, onClick: () -> Unit) {
-        if (button == null) return
-        button.setOnClickListener { onClick() }
-        button.setOnTouchListener { v, event ->
-            val animScale = Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            )
-            if (animScale > 0f) {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80L)
-                            .setInterpolator(DecelerateInterpolator()).start()
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(140L)
-                            .setInterpolator(DecelerateInterpolator()).start()
-                    }
-                }
-            }
-            false
-        }
-    }
-
     fun updateStatus(thoughtBubble: String, isMopUp: Boolean, isPaused: Boolean) {
         mainHandler.post {
             tvThoughtBubble?.text = thoughtBubble
@@ -171,5 +145,30 @@ class FloatingHudOverlay(
             }
             rootView = null
         }
+    }
+}
+
+@SuppressLint("ClickableViewAccessibility")
+internal fun View.attachTactilePress(onClick: (() -> Unit)? = null) {
+    if (onClick != null) setOnClickListener { onClick() }
+    setOnTouchListener { v, event ->
+        val animScale = Settings.Global.getFloat(
+            v.context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        )
+        if (animScale > 0f) {
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80L)
+                        .setInterpolator(DecelerateInterpolator()).start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(140L)
+                        .setInterpolator(DecelerateInterpolator()).start()
+                }
+            }
+        }
+        false
     }
 }

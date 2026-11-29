@@ -116,6 +116,45 @@ class AutonomousBattleBrainTest {
     }
 
     @Test
+    fun `test mid-animation battery guard prevents wasting second 50 percent battery on same turn`() {
+        val brain = AutonomousBattleBrain()
+        val config = AutopilotConfig(autoBossTargetLock = false)
+
+        val supportLeft = ServantState(
+            slotIndex = 0,
+            npGaugePercent = 0,
+            skills = listOf(SkillState(0, 0, isAvailable = true, category = SkillCategory.NP_BATTERY, isTargeted = true, estimatedBatteryPercent = 50))
+        )
+        val carry = ServantState(
+            slotIndex = 1,
+            npGaugePercent = 50,
+            hasClassAdvantage = true
+        )
+        val supportRight = ServantState(
+            slotIndex = 2,
+            npGaugePercent = 0,
+            skills = listOf(SkillState(2, 0, isAvailable = true, category = SkillCategory.NP_BATTERY, isTargeted = true, estimatedBatteryPercent = 50))
+        )
+
+        val snap = BattleSnapshot(
+            phase = BattlePhase.SKILL_PHASE,
+            currentWave = 1,
+            totalWaves = 3,
+            turnNumber = 1,
+            servants = listOf(supportLeft, carry, supportRight),
+            enemies = listOf(EnemyState(0, isAlive = true, estimatedHp = 90_000L))
+        )
+
+        // Frame 1 casts Support Left's +50% battery onto Carry
+        val first = brain.decideNextAction(snap, config)
+        assertEquals(BattleAction.UseServantSkill(0, 0, targetServantSlot = 1), first.action)
+
+        // Frame 2 arrives mid-animation while Carry's bar still reads 50%: must NOT waste Support Right's +50% battery!
+        val second = brain.decideNextAction(snap, config)
+        assertEquals(BattleAction.OpenAttackMenu, second.action)
+    }
+
+    @Test
     fun `test Mop-Up Mode locks skills and skips ready NP on low-HP Wave 1 straggler`() {
         val brain = AutonomousBattleBrain()
         val config = AutopilotConfig(mopUpHpThreshold = 25_000L, autoBossTargetLock = false)

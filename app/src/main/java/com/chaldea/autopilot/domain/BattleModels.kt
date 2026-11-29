@@ -118,7 +118,6 @@ data class BattleSnapshot(
     val masterSkills: List<MasterSkillState> = emptyList(),
     val faceCards: List<CommandCard> = emptyList(),
     val npCards: List<CommandCard> = emptyList(),
-    val pendingTargetSkill: SkillState? = null,
     val timestampMs: Long = System.currentTimeMillis()
 ) {
     val totalAliveEnemyHp: Long

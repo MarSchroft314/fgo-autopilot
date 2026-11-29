@@ -1,6 +1,5 @@
 package com.chaldea.autopilot.ui
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -8,9 +7,6 @@ import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
-import android.view.MotionEvent
-import android.view.View
-import android.view.animation.DecelerateInterpolator
 import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -112,9 +108,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        attachTactilePress(binding.btnGrantOverlay)
-        attachTactilePress(binding.btnGrantAccessibility)
-        attachTactilePress(binding.btnLaunchAutopilot)
+        binding.btnGrantOverlay.attachTactilePress()
+        binding.btnGrantAccessibility.attachTactilePress()
+        binding.btnLaunchAutopilot.attachTactilePress()
 
         binding.btnGrantOverlay.setOnClickListener { openOverlaySettings() }
         binding.btnGrantAccessibility.setOnClickListener { openAccessibilitySettings() }
@@ -154,30 +150,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun openAccessibilitySettings() {
         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun attachTactilePress(view: View) {
-        view.setOnTouchListener { v, event ->
-            val animScale = Settings.Global.getFloat(
-                contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            )
-            if (animScale > 0f) {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(80L)
-                            .setInterpolator(DecelerateInterpolator()).start()
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(140L)
-                            .setInterpolator(DecelerateInterpolator()).start()
-                    }
-                }
-            }
-            false
-        }
     }
 
     private fun saveCurrentConfig(): Boolean {
